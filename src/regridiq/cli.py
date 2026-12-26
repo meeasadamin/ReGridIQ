@@ -203,7 +203,7 @@ def physics_check() -> None:
     """Compare our thermal model with the reference library (target: within 0.1 °C)."""
     gap = pipelines.check_physics(get_settings())
     verdict = "[green]pass[/green]" if gap < 0.1 else "[red]fail[/red]"
-    console.print(f"Largest difference: {gap:.4f} °C  {verdict}")
+    console.print(f"Largest difference over 20 hours: {gap:.2g} °C (target: under 0.1)  {verdict}")
 
 
 # --- Step 3 ----------------------------------------------------------------------------

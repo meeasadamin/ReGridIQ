@@ -89,6 +89,20 @@ and whether an hourly average stands for the start or the middle of its hour.
 **Watch:** `simulate` must take a batch of loads (options × minutes) in one call. The
 planner tries many switching times at once, and a Python loop over them would be too slow.
 
+**Outcome (26 Dec 2026): done.** Our model matches the reference library to 1.4e-13 °C, which
+is rounding only: both use the same exact equations, confirmed in the library's source.
+`simulate` loops over minutes but works on every option at once. Decided:
+
+- **Homes into feeders:** each customer is one PRECON home picked at random, and one factor
+  scales every feeder so the station's busiest hour hits its loading target. Before that
+  scaling, 10 feeders of these homes already load the 40 MVA transformer to about 0.9 of its
+  rating, so a busy station is a realistic size rather than a forced one.
+- **Hourly values:** each is an average over its clock hour, so it stands for the middle of
+  the hour (hour 20's value is the load at 20:30), with straight lines in between.
+
+The real station (busy, seed 7) peaks at 0.79 of its rating around midnight, when the air
+conditioners run, and is quietest at 10 in the morning (0.46).
+
 ## Step 3. Planner: safety margin and the three simpler methods
 
 **Finished when:** the results table on 1,000 new outages is in `results/`

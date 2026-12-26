@@ -24,7 +24,7 @@ Lahore.
 | 11 | Surge shape | Holds 12 minutes, then fades to normal in a straight line over 170 | `configs/surge.yaml` | Measured in step 1 (May to September) |
 | 12 | Heat | No extra surge on hotter days | `configs/surge.yaml` | Measured in step 1: above 30 °C the surge does not grow. Step 4 looks again |
 | 13 | Forecast error | The predicted surge excess is off by about 15% | `configs/simulation.yaml` | Assumed, until step 4 measures it |
-| 14 | A feeder's homes | Random mixes of the 41 PRECON homes (2018 to 2019), scaled up | `network/station.py` | The plan |
+| 14 | A feeder's homes | Each customer is one of the 41 PRECON homes (2018 to 2019) picked at random; all feeders are then scaled by one factor to the station's loading | `network/station.py` | The plan's "random mixes"; the recipe decided in step 2 |
 | 15 | Air temperature | Hourly Lahore temperature at 2 m (Open-Meteo reanalysis) | `data/weather.py` | Public historical weather |
 
 Item 3 in full, grid / local transformer: oil time constant 210 / 180 min, winding time

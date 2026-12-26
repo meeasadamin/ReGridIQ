@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 from typer.testing import CliRunner
 
 from regridiq import pipelines
@@ -72,6 +73,13 @@ def test_download_list_shows_the_precon_archives():
 def test_an_unknown_data_group_is_refused():
     result = runner.invoke(app, ["data", "download", "--group", "nope", "--list"])
     assert result.exit_code != 0
+
+
+def test_physics_check_says_pass():
+    pytest.importorskip("transformer_thermal_model")
+    result = runner.invoke(app, ["physics", "check"])
+    assert result.exit_code == 0, result.output
+    assert "pass" in result.output
 
 
 def test_unbuilt_steps_say_which_step_they_need():

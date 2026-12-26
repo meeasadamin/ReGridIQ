@@ -33,7 +33,6 @@ def station_peak_pu(station: Station) -> float:
     return float(np.max(hourly)) / station.transformer.rated_kva
 
 
-@pytest.mark.pending(step=2)
 def test_the_station_has_the_feeders_and_local_transformers_in_the_config(config, house_profiles):
     station = build_station(config.network, house_profiles)
     layout = config.network.feeders
@@ -45,20 +44,17 @@ def test_the_station_has_the_feeders_and_local_transformers_in_the_config(config
         assert max(feeder.hourly_profile) == pytest.approx(1.0)
 
 
-@pytest.mark.pending(step=2)
 def test_a_normal_station_peaks_at_its_configured_share_of_the_rating(config, house_profiles):
     station = build_station(config.network, house_profiles, mode="normal")
     assert station_peak_pu(station) == pytest.approx(config.network.loading.normal_peak_pu)
 
 
-@pytest.mark.pending(step=2)
 def test_a_busy_station_peaks_inside_the_busy_range(config, house_profiles):
     station = build_station(config.network, house_profiles, mode="busy")
     low, high = config.network.loading.busy_peak_pu
     assert low <= station_peak_pu(station) <= high
 
 
-@pytest.mark.pending(step=2)
 def test_local_transformers_peak_inside_their_utilisation_range(config, house_profiles):
     station = build_station(config.network, house_profiles)
     low, high = config.network.loading.local_peak_utilisation
@@ -67,21 +63,18 @@ def test_local_transformers_peak_inside_their_utilisation_range(config, house_pr
             assert low <= local.peak_utilisation <= high
 
 
-@pytest.mark.pending(step=2)
 def test_the_same_seed_gives_the_same_station(config, house_profiles):
     first = build_station(config.network, house_profiles, seed=1)
     assert build_station(config.network, house_profiles, seed=1) == first
     assert build_station(config.network, house_profiles, seed=2) != first
 
 
-@pytest.mark.pending(step=2)
 def test_normal_load_is_one_row_per_feeder_and_one_column_per_minute(make_station):
     load = normal_load_kva(make_station(), EVENING, 90, feeder_ids=[2, 4])
     assert load.shape == (2, 90)
     assert load == pytest.approx(9000.0)  # flat profiles: the peak all day
 
 
-@pytest.mark.pending(step=2)
 def test_normal_load_moves_smoothly_between_hours(make_station):
     ramp = tuple(0.5 + 0.5 * h / 23 for h in range(24))
     base = make_station().feeder(1)

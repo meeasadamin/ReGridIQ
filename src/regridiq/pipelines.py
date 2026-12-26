@@ -111,8 +111,30 @@ def measure_surge(settings: Settings) -> SurgeReport:
 def check_physics(settings: Settings) -> float:
     """Step 2: our thermal model against the reference library over 20 hours of random
     loads; returns the largest difference in °C (target: under 0.1).
+
+    Both transformers, top oil and hot spot. The load jumps to a new level between 0.2 and
+    1.6 times rated every 15 minutes, through a warm afternoon (30 to 38 °C). Needs the
+    development dependencies (`uv sync`), which hold the reference library.
     """
-    raise NotBuiltYet(2, "the check against the reference library")
+    import numpy as np
+
+    from regridiq.config import load_config
+    from regridiq.physics.reference import simulate_reference
+    from regridiq.physics.thermal import cold_start, simulate
+
+    network = load_config(settings.config_dir).network
+    steps = 20 * 60 + 1  # the library's first row is its starting state
+    rng = np.random.default_rng(network.seed)
+    load = np.repeat(rng.uniform(0.2, 1.6, steps // 15 + 1), 15)[:steps]
+    ambient = 30 + 8 * np.sin(np.linspace(0, np.pi, steps))
+
+    gaps = []
+    for transformer in (network.grid_transformer, network.local_transformer):
+        reference = simulate_reference(load, ambient, transformer)
+        ours = simulate(load[1:], ambient[1:], transformer, start=cold_start(ambient[0]))
+        for column, ours_c in (("top_oil_c", ours.top_oil_c), ("hot_spot_c", ours.hot_spot_c)):
+            gaps.append(float(np.max(np.abs(ours_c - reference[column].to_numpy()[1:]))))
+    return max(gaps)
 
 
 def tune_methods(settings: Settings) -> Path:

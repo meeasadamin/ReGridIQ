@@ -5,8 +5,6 @@ import pytest
 
 from regridiq.physics.thermal import cold_start, simulate, steady_state
 
-pytestmark = pytest.mark.pending(step=2)
-
 
 def random_day(minutes: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
     """A load that jumps to a new random level every 15 minutes, and a warm afternoon."""
@@ -29,6 +27,15 @@ def test_matches_the_reference_library_within_0_1_c(config, which):
     ours = simulate(load[1:], ambient[1:], transformer, start=cold_start(ambient[0]))
     assert np.max(np.abs(ours.top_oil_c - reference["top_oil_c"].to_numpy()[1:])) < 0.1
     assert np.max(np.abs(ours.hot_spot_c - reference["hot_spot_c"].to_numpy()[1:])) < 0.1
+
+
+def test_the_physics_check_finds_both_transformers_within_0_1_c():
+    """`regridiq physics check`: the step's finish line."""
+    pytest.importorskip("transformer_thermal_model")
+    from regridiq.config import get_settings
+    from regridiq.pipelines import check_physics
+
+    assert 0.0 <= check_physics(get_settings()) < 0.1
 
 
 def test_a_cold_start_is_at_air_temperature():

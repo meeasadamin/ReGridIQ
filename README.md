@@ -10,8 +10,9 @@ limits: a 120 °C winding hot-spot and 1.5 times its rated load.
 
 ReGridIQ only advises. It never controls real equipment.
 
-> **Status: under construction.** Step 1 of the seven build steps listed below is done: the
-> surge after load shedding, measured on real Lahore homes. Every number this project reports
+> **Status: under construction.** Steps 1 and 2 of the seven build steps listed below are
+> done: the surge after load shedding, measured on real Lahore homes, and the transformer
+> temperature model, which matches the reference library. Every number this project reports
 > comes from the code and data in this repository.
 
 ## First result: the surge after load shedding
