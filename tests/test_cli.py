@@ -1,7 +1,12 @@
+from pathlib import Path
+
+import pandas as pd
 from typer.testing import CliRunner
 
+from regridiq import pipelines
 from regridiq.cli import app
 from regridiq.config import get_settings
+from regridiq.data.surge import SurgeShape
 from regridiq.steps import NotBuiltYet
 
 runner = CliRunner()
@@ -32,6 +37,30 @@ def test_info_never_shows_the_database_password(monkeypatch):
     assert result.exit_code == 0, result.output
     assert "db.example.org" in result.output
     assert "s3cret" not in result.output
+
+
+def test_data_surge_prints_each_bucket_the_control_check_and_the_checkpoint(monkeypatch):
+    report = pipelines.SurgeReport(
+        written=[Path("artifacts") / "surge_curve.csv"],
+        outages=1585,
+        peaks=pd.Series({"30-75 min": 1.58, "240-720 min": 1.83}),
+        counts=pd.Series({"30-75 min": 1314, "240-720 min": 155}),
+        control=0.973,
+        shapes={
+            "up to 2 h": (768, SurgeShape(peak=1.39, hold_min=14, fade_min=130)),
+            "over 2 h": (48, SurgeShape(peak=1.44, hold_min=12, fade_min=170)),
+        },
+    )
+    monkeypatch.setattr(pipelines, "measure_surge", lambda settings: report)
+    result = runner.invoke(app, ["data", "surge"])
+    assert result.exit_code == 0, result.output
+    for shown in ("30-75 min", "1,314", "1.58", "240-720 min", "155", "1.83", "0.97"):
+        assert shown in result.output
+    for shown in ("768", "1.39", "130", "48", "1.44", "170", "configs/surge.yaml"):
+        assert shown in result.output  # the May-Sep shapes that configs/surge.yaml takes
+    assert "loading.mode" in result.output  # the checkpoint rule, to read against the table
+    assert "fitted peak" in result.output  # read against the fitted shape, not one noisy minute
+    assert "surge_curve.csv" in result.output
 
 
 def test_download_list_shows_the_precon_archives():

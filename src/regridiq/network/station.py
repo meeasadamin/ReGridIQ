@@ -1,6 +1,6 @@
 """Build the simulated grid station and work out its normal load (build step 2).
 
-The plan's answer to "42 homes are too few": mix homes at random to build larger areas.
+The plan's answer to "41 homes are too few": mix homes at random to build larger areas.
 Each feeder is a random mix of PRECON homes, scaled up to its number of customers.
 """
 

@@ -15,8 +15,10 @@ def test_config_files_load_and_match_the_plan():
     assert config.network.feeders.count == 10
     assert config.network.feeders.local_transformers_per_feeder == 5
     assert config.network.loading.busy_peak_pu == (0.75, 0.88)
-    assert config.surge.peak_after_long_outage == (1.4, 2.2)
-    assert config.surge.hold_min == 20
+    assert config.surge.source == "measured"  # step 1, on the May-Sep Lahore outages
+    assert config.surge.peak_after_long_outage == (1.22, 1.66)
+    assert config.surge.hold_min == 12
+    assert config.surge.fade_min == 170
     assert config.simulation.outages_per_set == 1000
     assert config.simulation.breach_rate_max == 0.02
     assert config.simulation.fixed_delay_min == 15

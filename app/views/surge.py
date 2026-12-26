@@ -7,9 +7,9 @@ from regridiq.ui import limits_caption, until_built
 
 st.title("The surge after load shedding")
 st.markdown(
-    "How much more than normal a feeder draws when it comes back, measured on 42 Lahore "
-    "homes (PRECON). The ratio is total load after the outage over the load the same homes "
-    "normally draw at that time of day."
+    "How much more than normal a feeder draws when it comes back, measured on 41 Lahore "
+    "homes (PRECON). The ratio is total load after the outage over the same homes' average "
+    "load at that time on the 7 days before and after."
 )
 
 with until_built():

@@ -20,15 +20,17 @@ def test_the_surge_holds_then_fades_in_a_straight_line():
 
 
 def test_longer_outages_give_bigger_surges_until_the_full_surge(config):
-    surge = config.surge  # full surge after 2 h: the middle of 1.4-2.2, so 1.8
-    at_30_c = [expected_peak(hours * 60, 30.0, surge) for hours in (0.5, 1, 2, 4, 8)]
-    assert at_30_c[0] < at_30_c[1] < at_30_c[2]
-    assert at_30_c[2:] == pytest.approx([1.8, 1.8, 1.8])
+    surge = config.surge  # measured: full surge after 1 h, the middle of 1.22-1.66, so 1.44
+    at_30_c = [expected_peak(hours * 60, 30.0, surge) for hours in (0.25, 0.5, 1, 2, 4, 8)]
+    assert 1.0 < at_30_c[0] < at_30_c[1] < at_30_c[2]
+    assert at_30_c[2:] == pytest.approx([1.44, 1.44, 1.44, 1.44])
 
 
 def test_each_degree_above_the_base_adds_to_the_peak(config):
-    surge = config.surge  # 0.01 per °C above 30 °C
-    assert expected_peak(240, 40.0, surge) == pytest.approx(1.8 + 10 * 0.01)
+    # Step 1 measured no heat effect (heat_gain_per_c: 0), so try the rule with a gain of
+    # 0.01 per °C above 30 °C: step 4's model may still find one.
+    surge = config.surge.model_copy(update={"heat_gain_per_c": 0.01})
+    assert expected_peak(240, 40.0, surge) == pytest.approx(1.44 + 10 * 0.01)
 
 
 def test_every_shed_feeder_gets_a_forecast_with_the_margin(config, make_station, situation):

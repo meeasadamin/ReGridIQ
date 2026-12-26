@@ -56,7 +56,10 @@ feeders:
 loading:
   # Which station to model. Step 1's checkpoint decides: a real surge of about 1.5x or more
   # means "normal"; a smaller one means "busy" (the plan's 75-88% loaded stations).
-  mode: normal
+  # Measured (docs/DATA.md): the fitted surge after May-Sep outages over 2 h peaks at 1.44x,
+  # so busy. At 65% loading not even 1.66x on every feeder at once, on a 47 °C day, breaks
+  # a limit (116 °C, 1.08x rated): there would be nothing to plan.
+  mode: busy
   normal_peak_pu: 0.65                # assumed: normal daily peak / rating of the grid transformer
   busy_peak_pu: [0.75, 0.88]          # from the plan
   local_peak_utilisation: [0.6, 0.95] # assumed: normal daily peak / rating of each local transformer

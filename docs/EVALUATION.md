@@ -45,10 +45,12 @@ The same comparison again under each case in `configs/simulation.yaml`. Every ro
 published, good or bad (`results/sensitivity.csv`).
 
 1. The surge is 40% bigger.
-2. The surge fades over 90 minutes instead of 40.
+2. The surge fades twice as slowly: over 340 minutes instead of the measured 170.
 3. The predictions are much less accurate.
-4. The surge is 40% smaller, at a busier station.
-5. The surge is 40% smaller, at a normal station.
+4. The surge is 40% smaller.
+5. The station is less busy: 65% loaded at its daily peak, not 75 to 88%. Step 1 found that
+   no plan can break a limit there (docs/DATA.md), so this row shows what waiting costs when
+   it buys nothing.
 
 ## The other checks
 

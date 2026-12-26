@@ -160,7 +160,39 @@ def data_prepare() -> None:
 @data_app.command("surge")
 def data_surge() -> None:
     """Find the outages, measure the real surge and draw the chart (step 1)."""
-    console.print(f"wrote {pipelines.measure_surge(get_settings())}")
+    report = pipelines.measure_surge(get_settings())
+    console.print(
+        f"{report.outages:,} home outages: gaps of 30 min to 12 h that 3 or more homes"
+        " started within 15 minutes."
+    )
+    table = Table("Outage length", "Outages", "Peak load / normal")
+    for bucket, peak in report.peaks.items():
+        table.add_row(str(bucket), f"{report.counts[bucket]:,}", f"{peak:.2f} x")
+    console.print(table)
+    console.print(
+        f"Check: on days without an outage, load / normal is {report.control:.2f}"
+        " (it should be about 1)."
+    )
+    shapes = Table("May-Sep outages", "How many", "Peak", "Holds", "Fades over")
+    for name, (count, shape) in report.shapes.items():
+        if shape is None:
+            shapes.add_row(name, f"{count:,}", "-", "-", "-")
+        else:
+            shapes.add_row(
+                name,
+                f"{count:,}",
+                f"{shape.peak:.2f} x",
+                f"{shape.hold_min} min",
+                f"{shape.fade_min} min",
+            )
+    console.print("The plan's surge shape, fitted to May-Sep (configs/surge.yaml uses these):")
+    console.print(shapes)
+    console.print(
+        "Checkpoint (docs/BUILD_ORDER.md): a fitted peak of about 1.5 x or more after long"
+        " outages keeps loading.mode: normal in configs/network.yaml; less means busy stations."
+    )
+    for path in report.written:
+        console.print(escape(f"wrote {path}"))
 
 
 # --- Step 2 ----------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 """The shape of the surge over time, and the safety margin (build step 3).
 
 A feeder switched back on draws peak × its normal load for hold_min minutes, then fades back
-to normal in a straight line over fade_min minutes. configs/surge.yaml holds the plan's
-assumed numbers until step 1's measurements replace them.
+to normal in a straight line over fade_min minutes. configs/surge.yaml holds the numbers
+step 1 measured on the Lahore homes.
 """
 
 from __future__ import annotations

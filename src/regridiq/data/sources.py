@@ -64,7 +64,7 @@ PRECON: tuple[Source, ...] = (
         unpack=True,
     ),
     Source(
-        "precon-31-42",  # the site says 31-42 although the last archive ended at 31: check
+        "precon-31-42",  # holds 31-34 and 36-42: no house 35, and House31.csv repeats 21-31's
         "precon",
         "PRECON houses 31-42",
         f"{_PRECON}/54367ef0-2113-479a-b446-b82053963863/download/precon-house-31-42.rar",

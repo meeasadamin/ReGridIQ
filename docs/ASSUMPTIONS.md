@@ -16,15 +16,15 @@ Lahore.
 | 3 | Thermal constants | IEC 60076-7 values for ONAN power and distribution transformers | `configs/network.yaml` | Defaults of the transformer-thermal-model library |
 | 4 | Extra air temperature at the transformer | 0 K for both | `configs/network.yaml` | The library adds 10 K for indoor distribution transformers; Lahore's stand outdoors |
 | 5 | Limits | 120 °C hot spot, 1.5 × rated load, on the shared transformer only | `configs/network.yaml` | The project plan |
-| 6 | Normal evening peak of the grid transformer | 65% of rating; busier stations 75 to 88% | `configs/network.yaml` | 65% assumed; 75 to 88% from the plan |
+| 6 | Normal daily peak of the grid transformer | 75 to 88% of its rating (a busy station); 65% in one sensitivity case | `configs/network.yaml` | 75 to 88% from the plan. Step 1 chose busy: at 65% the measured surge cannot break a limit (docs/DATA.md) |
 | 7 | Feeders | 10, each with 800 to 2,500 customers | `configs/network.yaml` | Assumed |
 | 8 | Local transformers | 5 per feeder, 200 kVA, normal peak 60 to 95% of rating | `configs/network.yaml` | A simplification: real feeders have many more |
 | 9 | Power factor | 0.9 | `configs/network.yaml` | Assumed |
-| 10 | Surge size | 1.4 to 2.2 × normal load after a long outage; full size after 2 hours off | `configs/surge.yaml` | The plan's assumption, until step 1 measures it on Lahore homes |
-| 11 | Surge shape | Holds 20 minutes, then fades to normal in a straight line over 40 | `configs/surge.yaml` | Assumed, until measured |
-| 12 | Heat | Each °C above 30 °C adds 0.01 to the surge multiple | `configs/surge.yaml` | Assumed, until measured |
+| 10 | Surge size | 1.22 to 1.66 × normal load after a long outage, each feeder drawing its own; full size after 1 hour off | `configs/surge.yaml` | The middle, 1.44, measured in step 1 on Lahore outages from May to September; the width is the plan's assumption |
+| 11 | Surge shape | Holds 12 minutes, then fades to normal in a straight line over 170 | `configs/surge.yaml` | Measured in step 1 (May to September) |
+| 12 | Heat | No extra surge on hotter days | `configs/surge.yaml` | Measured in step 1: above 30 °C the surge does not grow. Step 4 looks again |
 | 13 | Forecast error | The predicted surge excess is off by about 15% | `configs/simulation.yaml` | Assumed, until step 4 measures it |
-| 14 | A feeder's homes | Random mixes of the 42 PRECON homes (2018 to 2019), scaled up | `network/station.py` | The plan |
+| 14 | A feeder's homes | Random mixes of the 41 PRECON homes (2018 to 2019), scaled up | `network/station.py` | The plan |
 | 15 | Air temperature | Hourly Lahore temperature at 2 m (Open-Meteo reanalysis) | `data/weather.py` | Public historical weather |
 
 Item 3 in full, grid / local transformer: oil time constant 210 / 180 min, winding time
@@ -47,4 +47,6 @@ k21 2 / 1, k22 2 / 2.
 2. Is 40 MVA ONAN typical for a LESCO 132/11 kV grid station? Do the fans run in summer?
 3. Of the effects not modelled, which would most change the switching order or the waits?
 4. Should a pole-mounted local transformer in the sun get extra air temperature (item 4)?
-5. Do the assumed surge size and shape (items 10 to 12) match what operators see?
+5. In 41 homes the surge reaches about 1.4 to 1.6 times normal load within 10 minutes, then
+   fades over about 3 hours (items 10 to 12). Does that match what operators see on whole
+   feeders?

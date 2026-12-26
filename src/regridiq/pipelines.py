@@ -6,24 +6,106 @@ once-per-step work that writes data/, artifacts/ and results/.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from regridiq.config import Settings
 from regridiq.steps import NotBuiltYet
+
+# pandas and matplotlib load inside the functions, so `regridiq --help` stays quick.
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from regridiq.data.surge import SurgeShape
+
+
+def _save(tables: dict[Path, pd.DataFrame]) -> list[Path]:
+    for path, table in tables.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        table.to_parquet(path)
+    return list(tables)
 
 
 def prepare_data(settings: Settings) -> list[Path]:
     """Step 1: read the downloaded homes and weather into data/interim, and save
     artifacts/house_profiles.parquet.
     """
-    raise NotBuiltYet(1, "preparing the downloaded data")
+    from regridiq.data.precon import house_profiles, load_all, load_metadata
+    from regridiq.data.sources import WEATHER
+    from regridiq.data.weather import load_lahore_temperature
+
+    precon_dir = settings.raw_dir / "precon"
+    houses = load_all(precon_dir)
+    temperature = load_lahore_temperature(settings.raw_dir / WEATHER.group / WEATHER.filename)
+    return _save(
+        {
+            settings.interim_dir / "precon.parquet": houses,
+            settings.interim_dir / "precon_metadata.parquet": load_metadata(
+                precon_dir / "metadata.csv"
+            ),
+            settings.interim_dir / "lahore_temperature.parquet": temperature.to_frame(),
+            settings.artifacts_dir / "house_profiles.parquet": house_profiles(houses),
+        }
+    )
 
 
-def measure_surge(settings: Settings) -> Path:
+@dataclass(frozen=True)
+class SurgeReport:
+    """What `regridiq data surge` measured, for the command to print."""
+
+    written: list[Path]
+    outages: int  # home outages kept by the outage rule (one load shedding hits several homes)
+    peaks: pd.Series  # the highest load / normal load in each outage-length bucket
+    counts: pd.Series  # how many outages each bucket's curve is measured on
+    control: float  # load / normal load on days without an outage: about 1 if normal is right
+    # May-Sep outages up to 2 h and over 2 h: how many, and the plan's shape fitted to them
+    shapes: dict[str, tuple[int, SurgeShape | None]]
+
+
+def measure_surge(settings: Settings) -> SurgeReport:
     """Step 1: find the outages, measure the surge, save artifacts/surge_curve.csv and
-    results/surge_chart.png, and print the checkpoint: normal or busy stations?
+    results/surge_chart.png. The command prints the checkpoint: normal or busy stations?
     """
-    raise NotBuiltYet(1, "measuring the real surge")
+    import pandas as pd
+
+    from regridiq.data.outages import find_outages
+    from regridiq.data.surge import (
+        control_ratio,
+        peak_ratio,
+        plot_surge_chart,
+        shapes_by_length,
+        surge_after_outages,
+        surge_curve,
+    )
+
+    prepared = settings.interim_dir / "precon.parquet"
+    if not prepared.exists():
+        raise FileNotFoundError(f"{prepared} is missing: run `regridiq data prepare` first")
+    houses = pd.read_parquet(prepared)
+    outages = find_outages(houses)
+    if outages.empty:
+        raise ValueError("No outages found: check the outage rule in docs/DATA.md")
+    events = surge_after_outages(houses, outages)
+    curve = surge_curve(events)
+    written = _save(
+        {
+            settings.processed_dir / "outages.parquet": outages,
+            settings.processed_dir / "surge_events.parquet": events,
+        }
+    )
+    curve_path = settings.artifacts_dir / "surge_curve.csv"
+    curve_path.parent.mkdir(parents=True, exist_ok=True)
+    curve.to_csv(curve_path, index=False)
+    chart = plot_surge_chart(houses, outages, settings.results_dir / "surge_chart.png")
+    return SurgeReport(
+        written=[*written, curve_path, chart],
+        outages=len(outages),
+        peaks=peak_ratio(curve),
+        counts=curve.groupby("outage_bucket", sort=False)["outages"].max(),
+        control=control_ratio(houses, outages),
+        shapes=shapes_by_length(events),
+    )
 
 
 def check_physics(settings: Settings) -> float:

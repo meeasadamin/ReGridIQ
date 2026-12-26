@@ -46,17 +46,24 @@ Writes `data/interim/precon.parquet`, `artifacts/house_profiles.parquet`,
 - Which gaps count as outages (`OutageRules`): the shortest and longest, and which patterns
   to trust. Load shedding runs to a schedule, so outages tend to start near the hour, and
   homes on one feeder lose supply together.
-- What "normal load" means for the surge ratio. The suggestion in `data/surge.py`: the same
-  home's median at the same minute of the day over the 7 days before and after.
+- What "normal load" means for the surge ratio. The first suggestion was the same home's
+  median at the same minute of the day over the 7 days before and after. Decided: the
+  average, not the median (docs/DATA.md says why).
 
-**Checkpoint.** Read the peak of the surge curve after long outages.
+**Checkpoint.** Read the peak of the surge shape fitted after long outages
+(`regridiq data surge` prints it).
 
 - About 1.5 times or more: keep `loading.mode: normal` in `configs/network.yaml`.
 - Less: model busier stations, `mode: busy` (75 to 88% loaded).
 
 Then put the measured numbers in `configs/surge.yaml` and set `source: measured`.
 
-**If the 42 homes are too few** for a clear answer, add the 59 REWD-P homes
+**Outcome (26 Dec 2026): busy.** The fitted peak is 1.44, although the curve's single
+highest minute reaches 1.63. A worst case with the reference thermal model settled it: at a
+65% station not even 1.66 times normal load, on every feeder at once on a 47 °C day,
+breaks a limit, so there would be nothing to plan (docs/DATA.md).
+
+**If the 41 homes are too few** for a clear answer, add the 59 REWD-P homes
 (`regridiq data download --group rewdp`). Ask LUMS about the REWD-P licence before
 publishing results that use it. If many gaps look like meter faults, start from the
 published outage scripts (`--group outage_scripts`) and ignore gaps with no clear pattern.

@@ -34,13 +34,11 @@ planner:
 sensitivity:
   - name: Surge 40% bigger
     surge_scale: 1.4
-  - name: Surge fades over 90 min, not 40
-    fade_min: 90
+  - name: Surge fades twice as slowly (340 min, not 170)
+    fade_min: 340
   - name: Predictions much less accurate
     prediction_error: 0.4    # assumed meaning of "much less accurate"
-  - name: Surge 40% smaller, busier station
+  - name: Surge 40% smaller
     surge_scale: 0.6
-    loading: busy
-  - name: Surge 40% smaller, normal station
-    surge_scale: 0.6
+  - name: A less busy station (65% loaded, not 75-88%)
     loading: normal

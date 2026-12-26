@@ -10,9 +10,20 @@ limits: a 120 °C winding hot-spot and 1.5 times its rated load.
 
 ReGridIQ only advises. It never controls real equipment.
 
-> **Status: under construction.** The skeleton is in place and the logic is being built in seven
-> steps, listed below. There are no results yet: every number this project reports will come
-> from the code and data in this repository.
+> **Status: under construction.** Step 1 of the seven build steps listed below is done: the
+> surge after load shedding, measured on real Lahore homes. Every number this project reports
+> comes from the code and data in this repository.
+
+## First result: the surge after load shedding
+
+![Load after load shedding, against normal load, in 41 Lahore homes](results/surge_chart.png)
+
+In 41 Lahore homes, load climbs for about 5 minutes after supply returns, peaks, then fades
+slowly: the fitted shape takes about 3 hours to get back to normal. After outages over 2 hours
+from May to September it peaks at about 1.4 to 1.6 times normal load, and at about 1.9 from
+October to April. That is smaller than the project plan assumed (1.4 to 2.2 times), so the
+simulator models busy stations (75 to 88% loaded), where the surge can still push the
+transformer past its limits. How it was measured: [docs/DATA.md](docs/DATA.md).
 
 ## Why it matters
 
@@ -120,7 +131,7 @@ results/          evaluation tables and charts
 
 ## Data and licences
 
-PRECON (42 Lahore homes, CC0), REWD-P (59 homes in 6 cities, no licence named), Open-Meteo
+PRECON (41 Lahore homes, CC0), REWD-P (59 homes in 6 cities, no licence named), Open-Meteo
 weather (CC BY 4.0) and the transformer-thermal-model library (MPL-2.0, used only to check the
 physics). Sources, sizes and known issues: [docs/DATA.md](docs/DATA.md).
 
