@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     llm_effort: Effort = "medium"
     # If set, the API saves plans and decisions only with the header X-ReGridIQ-Key: <write_key>.
     write_key: str = ""
+    # With no write_key the API refuses to save, unless this is turned on. Your own machine only.
+    allow_open_writes: bool = False
 
     @property
     def config_dir(self) -> Path:

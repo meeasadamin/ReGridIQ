@@ -75,8 +75,10 @@ Streamlit, with one file per page in `app/views/` and the page list in
 ## The API and the database
 
 FastAPI (`api/main.py`), with the same functions behind it. Saving a plan or a decision
-needs the header `X-ReGridIQ-Key` when `REGRIDIQ_WRITE_KEY` is set. Unbuilt parts answer 501
-with their step.
+needs the header `X-ReGridIQ-Key` matching `REGRIDIQ_WRITE_KEY`. With no key set, saving is
+refused (403), so a public server is never left open by mistake;
+`REGRIDIQ_ALLOW_OPEN_WRITES=true` turns keyless saving on, for your own machine only. Unbuilt
+parts answer 501 with their step.
 
 SQLAlchemy 2 with two tables: `plans` (each plan exactly as the engineer saw it) and
 `decisions` (approve, change with the changed plan, or reject). A SQLite file locally,

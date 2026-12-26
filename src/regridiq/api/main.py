@@ -51,9 +51,22 @@ async def not_built_yet(_: Request, exc: NotBuiltYet) -> JSONResponse:
 
 
 def require_write_key(x_regridiq_key: Annotated[str | None, Header()] = None) -> None:
-    """When REGRIDIQ_WRITE_KEY is set, saving needs the header X-ReGridIQ-Key with that value."""
-    expected = get_settings().write_key
-    if expected and not secrets.compare_digest((x_regridiq_key or "").encode(), expected.encode()):
+    """Saving needs the header X-ReGridIQ-Key matching REGRIDIQ_WRITE_KEY.
+
+    With no key set, saving is refused, so a public server is never left open by mistake.
+    On your own machine, REGRIDIQ_ALLOW_OPEN_WRITES=true lets you save without a key.
+    """
+    settings = get_settings()
+    expected = settings.write_key
+    if not expected:
+        if settings.allow_open_writes:
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Saving is off: set REGRIDIQ_WRITE_KEY, or REGRIDIQ_ALLOW_OPEN_WRITES=true "
+            "on your own machine",
+        )
+    if not secrets.compare_digest((x_regridiq_key or "").encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Missing or wrong X-ReGridIQ-Key header")
 
 
