@@ -1,0 +1,62 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from regridiq.config import Settings, load_config
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_config_files_load_and_match_the_plan():
+    config = load_config(ROOT / "configs")
+    assert config.network.limits.hot_spot_c == 120
+    assert config.network.limits.load_pu == 1.5
+    assert config.network.feeders.count == 10
+    assert config.network.feeders.local_transformers_per_feeder == 5
+    assert config.network.loading.busy_peak_pu == (0.75, 0.88)
+    assert config.surge.peak_after_long_outage == (1.4, 2.2)
+    assert config.surge.hold_min == 20
+    assert config.simulation.outages_per_set == 1000
+    assert config.simulation.breach_rate_max == 0.02
+    assert config.simulation.fixed_delay_min == 15
+    assert config.simulation.planner.safety_margin == 0.5
+    assert len(config.simulation.sensitivity) == 5
+
+
+def test_priority_feeders_must_exist(tmp_path):
+    for name in ("network.yaml", "surge.yaml", "simulation.yaml"):
+        text = (ROOT / "configs" / name).read_text(encoding="utf-8")
+        (tmp_path / name).write_text(
+            text.replace("priority: []", "priority: [11]"), encoding="utf-8"
+        )
+    with pytest.raises(ValidationError, match="do not exist"):
+        load_config(tmp_path)
+
+
+def test_unknown_settings_in_a_config_file_are_errors(tmp_path):
+    for name in ("network.yaml", "surge.yaml", "simulation.yaml"):
+        (tmp_path / name).write_text(
+            (ROOT / "configs" / name).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    with (tmp_path / "surge.yaml").open("a", encoding="utf-8") as file:
+        file.write("hold_mins: 30\n")  # a typo must not pass silently
+    with pytest.raises(ValidationError, match="hold_mins"):
+        load_config(tmp_path)
+
+
+def test_database_defaults_to_a_sqlite_file_in_data(tmp_path, monkeypatch):
+    monkeypatch.delenv("REGRIDIQ_DATABASE_URL", raising=False)
+    settings = Settings(root_dir=tmp_path, _env_file=None)
+    expected = f"sqlite:///{(tmp_path / 'data' / 'regridiq.db').as_posix()}"
+    assert settings.resolved_database_url == expected
+
+
+def test_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("REGRIDIQ_LLM_EFFORT", "high")
+    assert Settings(_env_file=None).llm_effort == "high"
+
+
+def test_the_agent_defaults_to_claude_opus_5_5(monkeypatch):
+    monkeypatch.delenv("REGRIDIQ_LLM_MODEL", raising=False)
+    assert Settings(_env_file=None).llm_model == "claude-opus-5-5"

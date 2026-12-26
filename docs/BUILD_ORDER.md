@@ -1,0 +1,161 @@
+# Build order
+
+ReGridIQ is built in seven steps. Each step ends with something you can show, and each one
+builds on the last. There are no dates: move on when a step's "finished when" is true.
+
+## How the code shows what is left
+
+Every function a later step will write already exists, with its inputs, its outputs and a
+docstring that says what it must do. Its body is one line, `raise NotBuiltYet(step, what)`.
+
+- The command line prints "Build step N (...): ... is not written yet" and exits with code 3.
+- The app shows "Coming in build step N" where the missing part will go.
+- The API answers 501 with `{"step": N}`.
+- Tests of unbuilt parts are marked `@pytest.mark.pending(step=N)`. They show as `xfail`
+  (expected to fail) while the code raises `NotBuiltYet`. Any other error is a real failure.
+
+To see what a step needs, run `uv run pytest -rx` (every pending test with its step) or
+search the code for `NotBuiltYet(N`.
+
+A step is done when its pending marks are deleted and its tests pass. A pending test that
+starts passing is reported as a failure (`XPASS(strict)`), so no mark is left behind by mistake.
+
+Already working before step 1: the settings and config files, the shared data objects, the
+download command, the database, the API routes, the app's pages, the command line, and the
+wrapper around the reference thermal library (`physics/reference.py`).
+
+## Step 1. Data: Lahore homes, outages and the real surge
+
+**Finished when:** one chart shows load before and after outages (`results/surge_chart.png`).
+
+1. `uv run regridiq data download` fetches PRECON and the Lahore weather (about 175 MB).
+2. Before writing code, open one house file and `metadata.csv` and check: the column names,
+   the time zone, the units, whether the archives really hold houses 1 to 42 (the last two
+   archive names overlap at house 31), and how an outage looks (missing rows, or zeros?).
+3. Write `data/precon.py`, `data/weather.py`, `data/outages.py` and `data/surge.py`, then
+   `pipelines.prepare_data` and `pipelines.measure_surge`.
+4. `uv run regridiq data prepare`, then `uv run regridiq data surge`.
+
+Writes `data/interim/precon.parquet`, `artifacts/house_profiles.parquet`,
+`artifacts/surge_curve.csv` and `results/surge_chart.png`.
+
+**Tests:** `tests/test_data_pipeline.py`.
+
+**Decide, and write down in docs/DATA.md:**
+
+- Which gaps count as outages (`OutageRules`): the shortest and longest, and which patterns
+  to trust. Load shedding runs to a schedule, so outages tend to start near the hour, and
+  homes on one feeder lose supply together.
+- What "normal load" means for the surge ratio. The suggestion in `data/surge.py`: the same
+  home's median at the same minute of the day over the 7 days before and after.
+
+**Checkpoint.** Read the peak of the surge curve after long outages.
+
+- About 1.5 times or more: keep `loading.mode: normal` in `configs/network.yaml`.
+- Less: model busier stations, `mode: busy` (75 to 88% loaded).
+
+Then put the measured numbers in `configs/surge.yaml` and set `source: measured`.
+
+**If the 42 homes are too few** for a clear answer, add the 59 REWD-P homes
+(`regridiq data download --group rewdp`). Ask LUMS about the REWD-P licence before
+publishing results that use it. If many gaps look like meter faults, start from the
+published outage scripts (`--group outage_scripts`) and ignore gaps with no clear pattern.
+
+## Step 2. Physics: transformer temperatures, 10 feeders and 50 local transformers
+
+**Finished when:** our thermal model is within 0.1 °C of the reference library over 20 hours
+of random loads (`uv run regridiq physics check`).
+
+Write `physics/thermal.py` (`cold_start`, `steady_state`, `simulate`), then
+`network/station.py` (`build_station`, `normal_load_kva`) and `pipelines.check_physics`.
+
+The equations are in the docstring of `physics/thermal.py`, read from the reference
+library's source. `tests/test_reference.py` already shows that the library, given our
+transformers, settles at the textbook values: 112.1 °C (grid transformer) and 117.6 °C (local
+transformer) at rated load and 30 °C.
+
+**Tests:** `tests/test_thermal.py`, and the step 2 tests in `tests/test_station.py`.
+
+**Decide:** how homes are mixed into feeders (the recipe in `build_station`'s docstring),
+and whether an hourly average stands for the start or the middle of its hour.
+
+**Watch:** `simulate` must take a batch of loads (options × minutes) in one call. The
+planner tries many switching times at once, and a Python loop over them would be too slow.
+
+## Step 3. Planner: safety margin and the three simpler methods
+
+**Finished when:** the results table on 1,000 new outages is in `results/`
+(`uv run regridiq simulate tune`, then `simulate compare` and `simulate sensitivity`).
+
+Write `surge/shape.py`, `planner/methods.py`, `planner/greedy.py`, the step 3 functions in
+`network/station.py`, then `simulation/scenarios.py`, `simulation/tune.py`,
+`simulation/evaluate.py` and their pipelines.
+
+**Tests:** `tests/test_surge_shape.py`, `tests/test_methods.py`, `tests/test_planner.py`,
+`tests/test_simulation.py`, and the step 3 tests in `tests/test_station.py`.
+
+**Checkpoint, before building any screens.** The planner must give a shorter average wait
+than the lookup table and go over a limit no more often. If it doesn't, fix the margin (or
+the planner) first.
+
+Run all five sensitivity cases and publish every row, good or bad.
+
+## Step 4. Surge prediction with LightGBM
+
+**Finished when:** LightGBM beats the simple average on later months
+(`uv run regridiq surge train`).
+
+Write `surge/predict.py` and `pipelines.train_surge_model`, then use the model in
+`services.predict_surge` in place of `surge.shape.expected_peak`. Split the data by time,
+never at random: train on earlier months, test on later ones.
+
+**Tests:** `tests/test_predict.py`.
+
+Then run step 3's comparison again, with the model's measured error in place of the assumed
+`prediction_error` in `configs/simulation.yaml`. If the predictions are weak, keep a bigger
+safety margin and say so in the results.
+
+## Step 5. Streamlit app: map, plan, what-if and approval
+
+**Finished when:** the public link works.
+
+Write `planner/explain.py`. On the plan page, add the map of feeders and the approve /
+change / reject buttons (save with `db.repository.save_plan`, then `record_decision`). On
+the what-if page, add the transformer's predicted hot spot and load, minute by minute.
+
+**Tests:** `tests/test_explain.py`. `tests/test_app.py` already checks that every page runs.
+
+To deploy: Streamlit Community Cloud (or the Docker image) with a free PostgreSQL database
+in `REGRIDIQ_DATABASE_URL`. Commit `artifacts/`: the app needs the files steps 1 to 4 wrote
+there, because the raw data is not deployed.
+
+**Then start applying for jobs with the live link.**
+
+## Step 6. FastAPI backend and AI agent
+
+**Finished when:** the agent passes the 40 test questions (`uv run regridiq agent eval`):
+the right tool in 36 or more, and no invented numbers.
+
+The API routes are already written and tested (`tests/test_api.py`). Write
+`agent/tools.py` (`run_tool`), `agent/graph.py`, `agent/grounding.py`,
+`agent/evaluate.py` and `pipelines.evaluate_agent`. The decisions already made are in
+docs/DESIGN.md, under "The agent".
+
+To call Claude from your own machine, sign in once with `ant auth login`, or put
+`ANTHROPIC_API_KEY` in `.env`.
+
+**Tests:** the step 6 tests in `tests/test_agent.py`.
+
+**Backup plan:** if the agent runs late, drop it. Steps 1 to 5 stand on their own.
+
+## Step 7. Tests, README, video and engineer review
+
+**Finished when:** someone else can run it from the README.
+
+- No pending marks left: `uv run pytest` shows no `xfail`.
+- Replace "under construction" in the README with the results tables, the surge chart and
+  the live link. Keep the limits section.
+- Record a 2-minute video: the problem, the plan for a 45 °C evening, the comparison table.
+- Ask an electrical engineering lecturer to review docs/ASSUMPTIONS.md. Record what they
+  said and what changed because of it.
+- Ask a friend to follow the README on a clean machine, and fix whatever stops them.

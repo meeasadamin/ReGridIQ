@@ -1,0 +1,23 @@
+# The surge: how much more than normal a feeder draws when it comes back after an outage.
+#
+# These are the plan's ASSUMED numbers. Step 1 measures the real surge on the Lahore homes
+# and replaces them (then set source: measured). See docs/ASSUMPTIONS.md.
+
+source: assumed
+
+# Peak load as a multiple of normal load after a long outage. Each simulated feeder draws its
+# own value from this range: feeders differ in how many air conditioners and UPS units they have.
+peak_after_long_outage: [1.4, 2.2]
+
+# The surge grows with the outage length up to this many hours, then stays the same (assumed:
+# by then fridges and rooms are warm and UPS batteries are flat).
+full_surge_after_h: 2.0
+
+# The shape over time: the peak holds, then fades back to normal in a straight line.
+hold_min: 20
+fade_min: 40
+
+# Hotter weather, bigger surge: each °C above heat_base_c adds this much to the peak multiple
+# (assumed: more air conditioners restart at once). Step 1 and step 4 measure it.
+heat_gain_per_c: 0.01
+heat_base_c: 30

@@ -1,0 +1,108 @@
+[project]
+name = "regridiq"
+version = "0.1.0"
+description = "Advice for a grid-station control room: which feeders to switch on first after load shedding, and how long to wait between them."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Asad Amin" }]
+requires-python = ">=3.12,<3.13"
+keywords = ["power systems", "load shedding", "cold load pickup", "transformer", "IEC 60076-7", "LangGraph"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Private :: Do Not Upload",
+]
+dependencies = [
+    # Numbers and data
+    "numpy>=2.2.5",
+    "pandas>=3.0,<4", # pandas 3 because the reference thermal library requires it
+    "pyarrow>=21",
+    "matplotlib>=3.10",
+    # Configuration and the command line
+    "pydantic>=2.11",
+    "pydantic-settings>=2.8",
+    "pyyaml>=6.0",
+    "typer>=0.16",
+    "rich>=13",
+    "httpx>=0.28",
+    # Surge prediction (build step 4)
+    "lightgbm>=4.6",
+    "scikit-learn>=1.6",
+    # Backend and database (build step 6)
+    "fastapi>=0.120",
+    "uvicorn[standard]>=0.34",
+    "sqlalchemy>=2.0.40",
+    "psycopg[binary]>=3.2",
+    # App (build step 5)
+    "streamlit>=1.50",
+    # AI agent (build step 6)
+    "anthropic>=2.25",
+    "langgraph>=1.0",
+]
+
+[project.scripts]
+regridiq = "regridiq.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0",
+    "pytest-cov>=7.0",
+    "ruff>=0.15",
+    "mypy>=2.0",
+    "types-pyyaml>=6.0",
+    "pre-commit>=4.0",
+    # The IEC 60076-7 implementation our own temperature model is checked against (build step 2).
+    "transformer-thermal-model==0.7.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.9,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "PT", "NPY", "RUF", "C4"]
+ignore = [
+    "E501",   # the formatter wraps code; long URLs and tables stay on one line
+    "RUF001", # we mean the ×, °, – and θ characters we write
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["regridiq"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+plugins = ["pydantic.mypy"]
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = true
+
+[tool.pyright]
+# So the editor finds the packages uv installed.
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+markers = [
+    "pending(step): behaviour a later build step adds; expected to raise NotBuiltYet until then (see tests/conftest.py)",
+    "needs_data: needs the prepared PRECON data (data/interim/precon.parquet); skipped when it is missing",
+]
+
+[tool.coverage.run]
+source = ["regridiq"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

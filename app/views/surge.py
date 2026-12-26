@@ -1,0 +1,20 @@
+"""The surge chart from real Lahore data (built in step 1)."""
+
+import streamlit as st
+
+from regridiq import services
+from regridiq.ui import limits_caption, until_built
+
+st.title("The surge after load shedding")
+st.markdown(
+    "How much more than normal a feeder draws when it comes back, measured on 42 Lahore "
+    "homes (PRECON). The ratio is total load after the outage over the load the same homes "
+    "normally draw at that time of day."
+)
+
+with until_built():
+    curve = services.surge_curve()
+    st.line_chart(curve, x="minute", y="ratio", color="outage_bucket")
+    st.caption("Minutes after supply came back; one line per outage length.")
+
+limits_caption()

@@ -1,0 +1,129 @@
+# ReGridIQ
+
+[![CI](https://github.com/meeasadamin/ReGridIQ/actions/workflows/ci.yml/badge.svg)](https://github.com/meeasadamin/ReGridIQ/actions/workflows/ci.yml)
+
+**Which feeders to switch on first after load shedding, and how long to wait between them.**
+
+ReGridIQ advises a grid-station control-room engineer in Pakistan. After an outage, it orders
+the 11 kV feeders and spaces them out so the shared grid-station transformer stays within two
+limits: a 120 °C winding hot-spot and 1.5 times its rated load.
+
+ReGridIQ only advises. It never controls real equipment.
+
+> **Status: under construction.** The skeleton is in place and the logic is being built in seven
+> steps, listed below. There are no results yet: every number this project reports will come
+> from the code and data in this repository.
+
+## Why it matters
+
+Load shedding in Pakistan switches whole 11 kV feeders off. In September 2026 about 3,500 of the
+country's 14,000 feeders had load shedding because of theft and line losses
+([Express Tribune](https://tribune.com.pk/story/2629759/power-companies-faulted-for-crippling-outages)).
+
+When a feeder comes back after a long outage, its load jumps above normal for a while: air
+conditioners and fridges start together and UPS batteries recharge. Switching every feeder on at
+once can overheat the shared transformer. Waiting a fixed time between feeders is safer, but keeps
+people in the dark for longer.
+
+## How it works
+
+1. **Read the situation:** outage length, time of day, temperature and the normal load of each feeder.
+2. **Predict the surge** for each feeder, with a safety margin on top.
+3. **Calculate the temperature** in the shared transformer, minute by minute, with the IEC 60076-7 equations.
+4. **Plan the order:** switch on the next feeder as soon as both limits stay safe. Hospitals and water pumps can be pinned first.
+5. **Explain the plan** in English or Urdu. An AI agent writes the words; the code supplies every number.
+6. **Wait for the engineer** to approve, change or reject the plan, and save the decision.
+
+The simulated station has one grid transformer feeding 10 feeders, each with 5 local transformers.
+Feeder order protects the shared transformer. Each local transformer feels only its own homes, so
+ReGridIQ flags the risky ones for a check instead.
+
+## Limits
+
+- Results come from simulation, not a real grid station.
+- Voltage drop, protection relays and the first split-second current rush are not modelled.
+- The homes are from Lahore and may not match other areas.
+- The home readings are from 2018–19. Rooftop solar has spread since, which may change the surge.
+
+Every assumed number, with where it lives, is listed for an engineer to review in
+[docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). How the parts fit together: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Build steps
+
+| Step | Build | Finished when |
+|---|---|---|
+| 1 | Load the Lahore data, find the outages, measure the surge | One chart shows load before and after outages |
+| 2 | Physics model, 10 feeders and 50 local transformers | Within 0.1 °C of the reference library |
+| 3 | Planner, safety margin and the three simpler methods | Results table on 1,000 new outages is in `results/` |
+| 4 | Surge prediction with LightGBM | Beats a simple average on later months |
+| 5 | Streamlit app with map, plan, "what if?" and approval | Public link works |
+| 6 | FastAPI backend and AI agent | Passes 40 test questions |
+| 7 | Tests, README, 2-minute video, engineer review | Someone else can run it from this README |
+
+Details, checkpoints and the tests each step must pass: [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md).
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 for you if needed.
+
+```bash
+uv sync                          # create .venv and install everything
+uv run regridiq info             # check the setup
+uv run pytest                    # finished parts pass; unbuilt steps show as "xfail"
+uv run regridiq data download    # PRECON Lahore homes and weather into data/raw (about 175 MB)
+uv run regridiq serve app        # the Streamlit app on http://localhost:8501
+uv run regridiq serve api        # the API; docs on http://127.0.0.1:8000/docs
+uv run pre-commit install        # optional: lint and format on every commit
+```
+
+Or run the app, the API and PostgreSQL together with `docker compose up --build`.
+
+The AI agent (step 6) calls the Claude API. On your own machine, sign in once with the Anthropic
+CLI (`ant auth login`) or put `ANTHROPIC_API_KEY` in a `.env` file (see `.env.example`). On a
+server, set `ANTHROPIC_API_KEY` as a secret.
+
+## How each claim is checked
+
+| Part | Test | Simpler method to beat | Target |
+|---|---|---|---|
+| Surge prediction | Error on later months | Average surge for that outage length | Lower error |
+| Safety margin | Tune on 1,000 outages, then test on 1,000 new ones | – | Over a limit in 2% or less |
+| Physics | Compare with the reference library | – | Within 0.1 °C |
+| Planner | Average customer wait and limit breaks | Lookup table | Shorter wait, no more breaks |
+| Assumptions | Repeat with a bigger, smaller, longer and less predictable surge | – | Publish every result, good or bad |
+| AI agent | 40 questions with known answers | – | Right tool in 36 or more; no invented numbers |
+
+Data is split by time, never randomly: train on earlier months, test on later ones.
+Details: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Project layout
+
+```text
+app/              Streamlit app (streamlit_app.py and one file per page in views/)
+configs/          every engineering number: network.yaml, surge.yaml, simulation.yaml
+src/regridiq/     all the logic; the app, API, command line and agent call the same code
+  data/           download and read the Lahore data, find outages, measure the surge
+  physics/        IEC 60076-7 transformer temperatures, and the check against the reference library
+  network/        the simulated station: 10 feeders, 50 local transformers
+  surge/          the surge shape and the LightGBM prediction
+  planner/        the planner, the three simpler methods, step explanations
+  simulation/     simulated outages, tuning and the comparison
+  agent/          the LangGraph agent, its four tools and its test
+  api/            FastAPI backend
+  db/             saved plans and decisions
+evals/            the agent's 40 test questions
+docs/             design, build order, assumptions, data, evaluation
+tests/            pytest
+artifacts/        small files the app needs (surge curve, model, tuned settings)
+results/          evaluation tables and charts
+```
+
+## Data and licences
+
+PRECON (42 Lahore homes, CC0), REWD-P (59 homes in 6 cities, no licence named), Open-Meteo
+weather (CC BY 4.0) and the transformer-thermal-model library (MPL-2.0, used only to check the
+physics). Sources, sizes and known issues: [docs/DATA.md](docs/DATA.md).
+
+## Licence
+
+The code is MIT licensed (see [LICENSE](LICENSE)). The data keeps its own licences.

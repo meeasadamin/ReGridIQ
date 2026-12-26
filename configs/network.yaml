@@ -1,0 +1,67 @@
+# The simulated grid station. Every number marked "assumed" is a modelling choice listed in
+# docs/ASSUMPTIONS.md for an electrical engineer to review, not a fact about a real station.
+
+grid_transformer:
+  name: Grid transformer T1 (132/11 kV)
+  kind: power
+  rated_kva: 40000          # assumed: a common size for a 132/11 kV grid-station transformer
+  loss_ratio: 8.0           # assumed: load losses at rated load / no-load losses
+  # IEC 60076-7 constants for medium and large power transformers, ONAN cooling: the defaults
+  # of the reference library (transformer-thermal-model 0.7.0).
+  thermal:
+    top_oil_rise_k: 60
+    winding_gradient_k: 17
+    hot_spot_factor: 1.3
+    oil_time_constant_min: 210
+    winding_time_constant_min: 10
+    k11: 0.5
+    k21: 2.0
+    k22: 2.0
+    oil_exponent_x: 0.8
+    winding_exponent_y: 1.3
+    ambient_surcharge_k: 0
+
+local_transformer:
+  name: Local transformer (11/0.4 kV)
+  kind: distribution
+  rated_kva: 200            # assumed: a common pole-mounted size in Lahore
+  loss_ratio: 6.0           # assumed
+  # IEC 60076-7 constants for distribution transformers (ONAN): the reference library's defaults,
+  # except the ambient surcharge. The library adds 10 K because Dutch distribution transformers
+  # mostly stand indoors; Lahore's stand outside, so 0 here (assumed).
+  thermal:
+    top_oil_rise_k: 60
+    winding_gradient_k: 23
+    hot_spot_factor: 1.2
+    oil_time_constant_min: 180
+    winding_time_constant_min: 4
+    k11: 1.0
+    k21: 1.0
+    k22: 2.0
+    oil_exponent_x: 0.8
+    winding_exponent_y: 1.6
+    ambient_surcharge_k: 0
+
+# The two limits from the plan.
+limits:
+  hot_spot_c: 120
+  load_pu: 1.5
+
+feeders:
+  count: 10
+  local_transformers_per_feeder: 5
+  customers_per_feeder: [800, 2500]   # assumed range; each feeder draws a number from it
+  priority: []                        # feeders to switch on first, e.g. [4, 9] for a hospital and water works
+
+loading:
+  # Which station to model. Step 1's checkpoint decides: a real surge of about 1.5x or more
+  # means "normal"; a smaller one means "busy" (the plan's 75-88% loaded stations).
+  mode: normal
+  normal_peak_pu: 0.65                # assumed: normal daily peak / rating of the grid transformer
+  busy_peak_pu: [0.75, 0.88]          # from the plan
+  local_peak_utilisation: [0.6, 0.95] # assumed: normal daily peak / rating of each local transformer
+  power_factor: 0.9                   # assumed: kVA = kW / 0.9
+
+seed: 7                               # the station is random but repeatable
+
+map_center: [31.5204, 74.3587]        # Lahore; feeder positions on the map are illustrative

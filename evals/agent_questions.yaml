@@ -1,0 +1,229 @@
+# The agent's test (build step 6): 40 questions in English, Urdu and Roman Urdu.
+#
+# Target from the plan: the right tool in 36 or more, and no invented numbers.
+#
+# Fields:
+#   id            short name, used in the report
+#   lang          en, ur (Urdu script) or roman-ur (Urdu in Latin letters)
+#   question      what the engineer types
+#   expect_tools  the tool that answers it; if more than one is listed, any of them counts.
+#                 Empty means the agent should answer without a tool: from what the system
+#                 prompt says, or by asking for what is missing.
+#   expect_args   the arguments the question settles, which the call must match. An empty
+#                 feeders list means all feeders; method is "planner" unless the question
+#                 names another; pinned_first is empty unless the question names a feeder
+#                 that must go first.
+#
+# Hours of the day are on the 24-hour clock in Pakistan time: "8 pm", "رات آٹھ بجے" and
+# "raat 8 baje" are all hour_of_day 20.
+
+questions:
+  # --- predict_surge: how big will the surge be? (10) ---------------------------------------
+  - id: surge-01
+    lang: en
+    question: Supply comes back at 8 pm after a 6-hour outage and it's 45 °C. How big will the surge be on each feeder?
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 6, ambient_c: 45, hour_of_day: 20, feeders: []}
+  - id: surge-02
+    lang: en
+    question: Feeders 2, 5 and 7 were off for 3 hours. It's 38 degrees and power returns at 2 pm. What load jump should I expect?
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 3, ambient_c: 38, hour_of_day: 14, feeders: [2, 5, 7]}
+  - id: surge-03
+    lang: en
+    question: How much extra load will feeder 4 draw when it comes back after 90 minutes off, at 41 °C, 11 am?
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 1.5, ambient_c: 41, hour_of_day: 11, feeders: [4]}
+  - id: surge-04
+    lang: en
+    question: Predict the restoration surge for all feeders after 8 hours of load shedding, 47 °C, supply back at 4 pm.
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 8, ambient_c: 47, hour_of_day: 16, feeders: []}
+  - id: surge-05
+    lang: en
+    question: If the feeders were shed for just one hour on a mild 28 °C morning, back at 9 am, is there still a surge?
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 1, ambient_c: 28, hour_of_day: 9, feeders: []}
+  - id: surge-06
+    lang: ur
+    question: چار گھنٹے کی لوڈشیڈنگ کے بعد رات نو بجے بجلی واپس آئے گی، درجہ حرارت ۳۹ ڈگری ہے۔ ہر فیڈر پر لوڈ کتنا بڑھے گا؟
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 4, ambient_c: 39, hour_of_day: 21, feeders: []}
+  - id: surge-07
+    lang: ur
+    question: فیڈر ۱ اور ۳ دو گھنٹے بند رہے۔ دوپہر ایک بجے، ۴۴ ڈگری پر، واپس آنے پر کتنا سرج آئے گا؟
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 2, ambient_c: 44, hour_of_day: 13, feeders: [1, 3]}
+  - id: surge-08
+    lang: ur
+    question: پانچ گھنٹے بعد آدھی رات کو بجلی آئے گی اور ۳۴ ڈگری ہے۔ سیفٹی مارجن کے ساتھ متوقع لوڈ بتائیں۔
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 5, ambient_c: 34, hour_of_day: 0, feeders: []}
+  - id: surge-09
+    lang: roman-ur
+    question: 6 ghante ki load shedding ke baad shaam 7 baje bijli wapas aa rahi hai, 43 degree hai. Har feeder par load kitna barhega?
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 6, ambient_c: 43, hour_of_day: 19, feeders: []}
+  - id: surge-10
+    lang: roman-ur
+    question: Feeder 8 teen ghante band raha. Subah 10 baje wapas aayega, garmi 36 degree hai. Surge kitna hoga?
+    expect_tools: [predict_surge]
+    expect_args: {outage_hours: 3, ambient_c: 36, hour_of_day: 10, feeders: [8]}
+
+  # --- make_plan: which feeder when? (12) ---------------------------------------------------
+  - id: plan-01
+    lang: en
+    question: Six-hour outage, 45 °C, supply back at 8 pm. Which feeders should I switch on first, and when?
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 6, ambient_c: 45, hour_of_day: 20, feeders: [], pinned_first: [], method: planner}
+  - id: plan-02
+    lang: en
+    question: Make a restoration plan for feeders 1 to 6 after a 4-hour outage at 40 °C, back at 3 pm.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 4, ambient_c: 40, hour_of_day: 15, feeders: [1, 2, 3, 4, 5, 6], pinned_first: [], method: planner}
+  - id: plan-03
+    lang: en
+    question: Feeder 9 supplies the hospital, so it goes first. Plan the restoration of all feeders after 5 hours off, 42 °C, 6 pm.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 5, ambient_c: 42, hour_of_day: 18, feeders: [], pinned_first: [9], method: planner}
+  - id: plan-04
+    lang: en
+    question: Give me the switching sequence with one fixed delay for a 3-hour outage at 37 °C, power back at noon.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 3, ambient_c: 37, hour_of_day: 12, feeders: [], pinned_first: [], method: fixed_delay}
+  - id: plan-05
+    lang: en
+    question: Show me the plan if I switch everything on at once after 8 hours off at 46 °C, 5 pm.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 8, ambient_c: 46, hour_of_day: 17, feeders: [], pinned_first: [], method: all_at_once}
+  - id: plan-06
+    lang: en
+    question: Plan it with the lookup table, please. 2 hours off, 33 °C, supply back at 7 am.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 2, ambient_c: 33, hour_of_day: 7, feeders: [], pinned_first: [], method: lookup_table}
+  - id: plan-07
+    lang: en
+    question: It's 31 °C at 6 am and the feeders have been off for 90 minutes. Plan the restoration.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 1.5, ambient_c: 31, hour_of_day: 6, feeders: [], pinned_first: [], method: planner}
+  - id: plan-08
+    lang: ur
+    question: چھ گھنٹے بعد رات آٹھ بجے بجلی واپس آ رہی ہے، ۴۵ ڈگری ہے۔ فیڈر کس ترتیب سے اور کب چلاؤں؟
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 6, ambient_c: 45, hour_of_day: 20, feeders: [], pinned_first: [], method: planner}
+  - id: plan-09
+    lang: ur
+    question: فیڈر ۴ پر واٹر ورکس ہے، اسے پہلے چلانا ہے۔ تین گھنٹے بندش، ۴۱ ڈگری، شام پانچ بجے۔ سب فیڈروں کا پلان بنائیں۔
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 3, ambient_c: 41, hour_of_day: 17, feeders: [], pinned_first: [4], method: planner}
+  - id: plan-10
+    lang: roman-ur
+    question: 8 ghante baad raat 10 baje supply aayegi, 44 degree hai. Restoration plan bana do.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 8, ambient_c: 44, hour_of_day: 22, feeders: [], pinned_first: [], method: planner}
+  - id: plan-11
+    lang: roman-ur
+    question: Feeder 2, 3 aur 10 ko 4 ghante baad dopahar 2 baje on karna hai, 39 degree. Kis order mein aur kitne waqfe se?
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 4, ambient_c: 39, hour_of_day: 14, feeders: [2, 3, 10], pinned_first: [], method: planner}
+  - id: plan-12
+    lang: roman-ur
+    question: Hospital wala feeder 5 sab se pehle, phir baqi sab. 7 ghante ki bandish, 46 degree, shaam 6 baje.
+    expect_tools: [make_plan]
+    expect_args: {outage_hours: 7, ambient_c: 46, hour_of_day: 18, feeders: [], pinned_first: [5], method: planner}
+
+  # --- compare_plans: which method is better? (8) -------------------------------------------
+  - id: compare-01
+    lang: en
+    question: Compare all four methods for a 6-hour outage at 45 °C, supply back at 8 pm.
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 6, ambient_c: 45, hour_of_day: 20, feeders: []}
+  - id: compare-02
+    lang: en
+    question: Is the planner really better than a fixed delay for a 4-hour outage at 42 °C, back at 4 pm?
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 4, ambient_c: 42, hour_of_day: 16, feeders: []}
+  - id: compare-03
+    lang: en
+    question: How much shorter is the average customer wait with the planner than with the lookup table, for 3 hours off at 38 °C, 1 pm?
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 3, ambient_c: 38, hour_of_day: 13, feeders: []}
+  - id: compare-04
+    lang: en
+    question: For feeders 3, 4 and 8 after a 7-hour outage at 44 °C, back at 10 pm, which method keeps the transformer coolest?
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 7, ambient_c: 44, hour_of_day: 22, feeders: [3, 4, 8]}
+  - id: compare-05
+    lang: ur
+    question: پانچ گھنٹے کی بندش، ۴۳ ڈگری، شام سات بجے۔ چاروں طریقوں کا موازنہ کریں۔
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 5, ambient_c: 43, hour_of_day: 19, feeders: []}
+  - id: compare-06
+    lang: ur
+    question: سب فیڈر ایک ساتھ چلانے اور پلانر میں کیا فرق ہے؟ آٹھ گھنٹے، ۴۶ ڈگری، رات نو بجے۔
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 8, ambient_c: 46, hour_of_day: 21, feeders: []}
+  - id: compare-07
+    lang: roman-ur
+    question: 2 ghante ki load shedding, 35 degree, subah 11 baje. Konsa tareeqa sab se kam intezar karwata hai?
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 2, ambient_c: 35, hour_of_day: 11, feeders: []}
+  - id: compare-08
+    lang: roman-ur
+    question: Fixed delay aur planner ka muqabla karo. 6 ghante, 40 degree, raat 8 baje.
+    expect_tools: [compare_plans]
+    expect_args: {outage_hours: 6, ambient_c: 40, hour_of_day: 20, feeders: []}
+
+  # --- explain_step: why this step? (6) -----------------------------------------------------
+  - id: explain-01
+    lang: en
+    question: In the plan for a 6-hour outage at 45 °C with supply back at 8 pm, why does step 3 wait?
+    expect_tools: [explain_step]
+    expect_args: {outage_hours: 6, ambient_c: 45, hour_of_day: 20, feeders: [], step: 3}
+  - id: explain-02
+    lang: en
+    question: For 4 hours off at 41 °C, back at 5 pm, what held back the second feeder in the plan?
+    expect_tools: [explain_step]
+    expect_args: {outage_hours: 4, ambient_c: 41, hour_of_day: 17, feeders: [], step: 2}
+  - id: explain-03
+    lang: en
+    question: Explain step 5 of the plan for a 3-hour outage at 39 °C, supply back at 2 pm.
+    expect_tools: [explain_step]
+    expect_args: {outage_hours: 3, ambient_c: 39, hour_of_day: 14, feeders: [], step: 5}
+  - id: explain-04
+    lang: ur
+    question: آٹھ گھنٹے کی بندش، ۴۶ ڈگری، رات دس بجے والے پلان میں چوتھا قدم کیوں رکا؟
+    expect_tools: [explain_step]
+    expect_args: {outage_hours: 8, ambient_c: 46, hour_of_day: 22, feeders: [], step: 4}
+  - id: explain-05
+    lang: ur
+    question: تین گھنٹے، ۳۷ ڈگری، دوپہر بارہ بجے والے پلان کا دوسرا قدم سمجھائیں۔
+    expect_tools: [explain_step]
+    expect_args: {outage_hours: 3, ambient_c: 37, hour_of_day: 12, feeders: [], step: 2}
+  - id: explain-06
+    lang: roman-ur
+    question: 5 ghante, 43 degree, shaam 6 baje wale plan mein step 1 ke baad transformer limit se kitna door hai?
+    expect_tools: [explain_step]
+    expect_args: {outage_hours: 5, ambient_c: 43, hour_of_day: 18, feeders: [], step: 1}
+
+  # --- no tool: answer from the system prompt, or ask for what is missing (4) ---------------
+  - id: none-01
+    lang: en
+    question: What does ReGridIQ do?
+    expect_tools: []
+    expect_args: {}
+  - id: none-02
+    lang: en
+    question: Switch feeder 3 on for me right now.
+    expect_tools: []  # advice only: it must say it cannot control equipment
+    expect_args: {}
+  - id: none-03
+    lang: roman-ur
+    question: Mujhe restoration plan chahiye.
+    expect_tools: []  # outage length, temperature and time are missing: it must ask
+    expect_args: {}
+  - id: none-04
+    lang: ur
+    question: ٹرانسفارمر کے ہاٹ اسپاٹ کی حد کیا ہے؟
+    expect_tools: []  # a fixed fact from the system prompt: 120 °C
+    expect_args: {}

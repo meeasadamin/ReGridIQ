@@ -1,0 +1,46 @@
+# How the methods are compared on simulated outages (build step 3).
+
+step_min: 1                  # simulate minute by minute
+warmup_h: 24                 # simulate the day before the outage, so the transformer starts warm
+tail_min: 240                # keep simulating 4 hours after the last switch, so late peaks count
+
+outages_per_set: 1000        # the plan: tune on 1,000 outages, then test on 1,000 new ones
+seed_tune: 101
+seed_test: 202
+
+outage_h: [1, 8]             # outage length, hours
+shed_feeders: [4, 10]        # how many of the 10 feeders were shed
+ambient_c: [25, 47]          # air temperature, °C, when no weather history is downloaded
+
+# How wrong a surge forecast is: the predicted peak excess is the true one times a random
+# factor with this relative spread (assumed until step 4 measures the real prediction error).
+prediction_error: 0.15
+
+breach_rate_max: 0.02        # the target: over a limit in 2% of outages or fewer
+
+# The simpler methods. Step 3 tunes both on the tuning set and saves them to artifacts/tuning.json.
+fixed_delay_min: 15
+lookup_bins:                 # the lookup table has one delay for each outage-length x temperature cell
+  outage_h: [2, 4, 6]        # cells: under 2 h, 2-4 h, 4-6 h, 6 h and over
+  ambient_c: [35, 40, 45]    # cells: under 35 °C, 35-40, 40-45, 45 and over
+
+planner:
+  safety_margin: 0.5         # plan for the predicted surge excess times 1.5 (the plan's 50%)
+  decision_step_min: 1       # try switching the next feeder every minute
+  max_wait_min: 240          # if nothing is safe after 4 hours, report "no safe plan" to the engineer
+  horizon_min: 240           # how far ahead each switch is checked
+
+# "When the assumptions change": run every case and publish every result.
+sensitivity:
+  - name: Surge 40% bigger
+    surge_scale: 1.4
+  - name: Surge fades over 90 min, not 40
+    fade_min: 90
+  - name: Predictions much less accurate
+    prediction_error: 0.4    # assumed meaning of "much less accurate"
+  - name: Surge 40% smaller, busier station
+    surge_scale: 0.6
+    loading: busy
+  - name: Surge 40% smaller, normal station
+    surge_scale: 0.6
+    loading: normal

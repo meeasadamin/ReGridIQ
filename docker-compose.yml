@@ -1,0 +1,52 @@
+# The API, the Streamlit app and PostgreSQL together, on your own machine:
+#   docker compose up --build
+# API: http://localhost:8000/docs    App: http://localhost:8501
+#
+# The agent (build step 6) needs ANTHROPIC_API_KEY in your environment or in .env: a sign-in
+# made with `ant auth login` on your machine is not visible inside the containers.
+
+x-regridiq: &regridiq
+  build: .
+  image: regridiq:local
+  environment:
+    REGRIDIQ_DATABASE_URL: postgresql://regridiq:${POSTGRES_PASSWORD:-regridiq-local}@db:5432/regridiq
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: regridiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-regridiq-local}  # for this machine only
+      POSTGRES_DB: regridiq
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U regridiq -d regridiq"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    <<: *regridiq
+    ports:
+      - "8000:8000"
+
+  app:
+    <<: *regridiq
+    command:
+      - streamlit
+      - run
+      - app/streamlit_app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --server.runOnSave=false
+    ports:
+      - "8501:8501"
+
+volumes:
+  db-data:
