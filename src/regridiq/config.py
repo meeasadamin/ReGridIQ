@@ -135,6 +135,9 @@ class SurgeConfig(Record):
     fade_min: float = Field(gt=0)
     heat_gain_per_c: float = Field(ge=0)
     heat_base_c: float
+    model_test_from: str = Field(
+        description="Step 4's model trains on outages before this date and is tested on the rest"
+    )
 
 
 # --- configs/simulation.yaml ------------------------------------------------------------
@@ -157,6 +160,9 @@ class SensitivityCase(Record):
     surge_scale: float = 1.0
     fade_min: float | None = None
     prediction_error: float | None = None
+    forecast_bias: float = Field(
+        0.0, description="Added to every forecast peak; negative means too low every time"
+    )
     station_peak_pu: float | None = Field(
         None,
         gt=0,
@@ -175,6 +181,9 @@ class SimulationConfig(Record):
     shed_feeders: tuple[int, int]
     ambient_c: tuple[float, float]
     prediction_error: float = Field(ge=0)
+    worst_case_prediction_error: float | None = Field(
+        None, ge=0, description="The forecast error of the worst case, with the margin tuned again"
+    )
     breach_rate_max: float = Field(gt=0, lt=1)
     fixed_delay_min: float = Field(ge=0)
     lookup_bins: LookupBins

@@ -22,8 +22,8 @@ Lahore.
 | 9 | Power factor | 0.9 | `configs/network.yaml` | Assumed |
 | 10 | Surge size | 1.22 to 1.66 × normal load after a long outage, each feeder drawing its own; full size after 1 hour off | `configs/surge.yaml` | The middle, 1.44, measured in step 1 on Lahore outages from May to September; the width is the plan's assumption |
 | 11 | Surge shape | Holds 12 minutes, then fades to normal in a straight line over 170 | `configs/surge.yaml` | Measured in step 1 (May to September) |
-| 12 | Heat | No extra surge on hotter days | `configs/surge.yaml` | Measured in step 1: above 30 °C the surge does not grow. Step 4 looks again |
-| 13 | Forecast error | The predicted surge excess is off by about 15% | `configs/simulation.yaml` | Assumed, until step 4 measures it |
+| 12 | Heat | No extra surge on hotter days | `configs/surge.yaml` | Measured in step 1: above 30 °C the surge does not grow. Step 4's shared outages agree (1.41 to 1.46 times above 30 °C); its model uses the temperature, the simulation does not |
+| 13 | Forecast error | The predicted surge excess is off by about 29% on a feeder; 85% (the worst case) on the groups of 3 to 19 homes it was measured on | `configs/simulation.yaml` | Measured in step 4 on January to May 2019. The feeder figure takes out the noise of single homes, and most of what is left is a bias: those months surged more than 2018 |
 | 14 | A feeder's homes | Each customer is one of the 41 PRECON homes (2018 to 2019) picked at random; all feeders are then scaled by one factor to the station's loading | `network/station.py` | The plan's "random mixes"; the recipe decided in step 2 |
 | 15 | Air temperature | Hourly Lahore temperature at 2 m (Open-Meteo reanalysis); each simulated outage takes a real May to September hour, so its time of day and temperature go together | `data/weather.py`, `simulation/scenarios.py` | Public historical weather. In 2018 and 2019 it never reached 45 °C (highest 44.5 °C) and averaged 28 °C at midnight |
 

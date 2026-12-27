@@ -22,7 +22,7 @@ from regridiq.network.station import state_at_restore
 from regridiq.physics.thermal import BoolArray, FloatArray, ThermalState
 from regridiq.planner.methods import LookupTable, switching_order
 from regridiq.simulation.evaluate import planner_plan, play, run_methods, summarise, true_peaks
-from regridiq.simulation.scenarios import Scenario, sample_scenarios
+from regridiq.simulation.scenarios import Scenario, sample_scenarios, with_forecast_bias
 
 DELAYS_TO_TRY = np.arange(0.0, 121.0)  # minutes between feeders: 0, 1, ... 120
 MARGINS_TO_TRY = np.round(np.arange(0.0, 2.01, 0.1), 1)  # 0, 0.1, ... 2.0
@@ -121,7 +121,27 @@ def tune(scenarios: Sequence[Scenario], station: Station, config: ModelConfig) -
         outage_edges_h=bins.outage_h, ambient_edges_c=bins.ambient_c, waits_min=tuple(waits)
     )
 
-    # The planner's margin: try 0, 0.1, ... and keep the first that meets the target.
+    safety_margin = tune_margin(scenarios, station, config, starts=starts)
+    return Tuned(fixed_delay_min=fixed_delay_min, lookup=lookup, safety_margin=safety_margin)
+
+
+def tune_margin(
+    scenarios: Sequence[Scenario],
+    station: Station,
+    config: ModelConfig,
+    *,
+    starts: Sequence[ThermalState] | None = None,
+) -> float:
+    """The planner's margin: try 0, 0.1, ... and keep the first that meets the target.
+
+    Only the planner uses the forecasts, so a different forecast error needs only this.
+    """
+    simulation = config.simulation
+    target = simulation.breach_rate_max
+    if starts is None:
+        starts = [
+            state_at_restore(station, s.situation, warmup_h=simulation.warmup_h) for s in scenarios
+        ]
     rates = []
     for margin in MARGINS_TO_TRY:
         went_over = [
@@ -138,8 +158,7 @@ def tune(scenarios: Sequence[Scenario], station: Station, config: ModelConfig) -
         rates.append(float(np.mean(went_over)))
         if rates[-1] <= target:
             break
-    safety_margin = _smallest_meeting(MARGINS_TO_TRY[: len(rates)], np.array(rates), target)
-    return Tuned(fixed_delay_min=fixed_delay_min, lookup=lookup, safety_margin=safety_margin)
+    return _smallest_meeting(MARGINS_TO_TRY[: len(rates)], np.array(rates), target)
 
 
 def run_sensitivity(
@@ -153,8 +172,8 @@ def run_sensitivity(
     planner's wait and share over a limit. Publish every row, good or bad.
 
     The settings stay as tuned on the measured surge, and the forecasts stay as before: only
-    the truth changes (a bigger, smaller or slower surge, a worse forecast, a less loaded
-    station). One row per (case, method): "case" and the SUMMARY_COLUMNS.
+    the truth changes (a bigger, smaller or slower surge, a worse or biased forecast, a less
+    loaded station). One row per (case, method): "case" and the SUMMARY_COLUMNS.
     """
     summaries = []
     for case in config.simulation.sensitivity:
@@ -168,11 +187,15 @@ def run_sensitivity(
         if case.station_peak_pu is not None:
             case_station = loaded_to(station, case.station_peak_pu)
         scenarios = [
-            replace(
-                scenario,
-                true_peaks={
-                    f: 1 + (peak - 1) * case.surge_scale for f, peak in scenario.true_peaks.items()
-                },
+            with_forecast_bias(
+                replace(
+                    scenario,
+                    true_peaks={
+                        f: 1 + (peak - 1) * case.surge_scale
+                        for f, peak in scenario.true_peaks.items()
+                    },
+                ),
+                case.forecast_bias,
             )
             for scenario in sample_scenarios(
                 simulation.outages_per_set,

@@ -9,6 +9,7 @@ from regridiq.cli import app
 from regridiq.config import get_settings
 from regridiq.data.surge import SurgeShape
 from regridiq.steps import NotBuiltYet
+from regridiq.surge.predict import Lead
 
 runner = CliRunner()
 
@@ -83,6 +84,30 @@ def test_physics_check_says_pass():
 
 
 def test_unbuilt_steps_say_which_step_they_need():
-    result = runner.invoke(app, ["surge", "train"])
+    result = runner.invoke(app, ["agent", "ask", "Which feeder first?"])
     assert isinstance(result.exception, NotBuiltYet)
-    assert result.exception.step == 4
+    assert result.exception.step == 6
+
+
+def test_surge_train_prints_both_errors_and_the_comparison(monkeypatch):
+    report = pipelines.SurgeModelReport(
+        written=[Path("artifacts") / "surge_model.txt"],
+        comparison=pd.DataFrame(
+            {"model": ["bucket average", "LightGBM"], "mae": [0.354, 0.331], "events": [100, 100]}
+        ),
+        train_events=194,
+        test_from="2019-01-01",
+        small_group_error=0.71,
+        feeder_error=0.17,
+        lead=Lead(gain=0.023, low=-0.010, high=0.055, share_won=0.874),
+        bias={"bucket average": -0.038, "LightGBM": -0.137},
+    )
+    monkeypatch.setattr(pipelines, "train_surge_model", lambda settings: report)
+    result = runner.invoke(app, ["surge", "train"])
+    assert result.exit_code == 0, result.output
+    for shown in ("bucket average", "0.354", "LightGBM", "0.331", "194", "2019-01-01"):
+        assert shown in result.output
+    for shown in ("87%", "-0.010", "0.055", "-0.038", "-0.137"):
+        assert shown in result.output  # how sure the lead is, and each model's bias
+    for shown in ("71%", "17%", "prediction_error", "surge_model.txt"):
+        assert shown in result.output

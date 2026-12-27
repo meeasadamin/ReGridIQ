@@ -17,7 +17,7 @@ from regridiq.simulation.evaluate import (
     summarise,
     write_table,
 )
-from regridiq.simulation.scenarios import Scenario, sample_scenarios
+from regridiq.simulation.scenarios import Scenario, sample_scenarios, with_forecast_bias
 from regridiq.simulation.tune import load_tuned, save_tuned
 
 
@@ -25,6 +25,15 @@ def scenarios(config, station, n=20, seed=1):
     return sample_scenarios(
         n, seed=seed, station=station, surge=config.surge, simulation=config.simulation
     )
+
+
+def test_a_biased_forecast_is_too_low_by_the_same_amount_every_time(config, make_station):
+    for scenario in scenarios(config, make_station(count=10), n=20):
+        biased = with_forecast_bias(scenario, -0.14)
+        assert biased.true_peaks == scenario.true_peaks  # only the forecast changes
+        for feeder, peak in scenario.predicted_peaks.items():
+            # never below normal load, as the forecasts themselves
+            assert biased.predicted_peaks[feeder] == pytest.approx(max(peak - 0.14, 1.0))
 
 
 def test_the_same_seed_gives_the_same_outages(config, make_station):
@@ -127,8 +136,8 @@ def test_tuned_settings_survive_a_round_trip(config, tmp_path):
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_the_three_commands_write_their_tables(tmp_path):
-    """tune, compare and sensitivity on 3 outages per set, without the weather history."""
+def test_the_four_commands_write_their_tables(tmp_path):
+    """tune, compare, sensitivity and the worst case on 3 outages per set, without the weather history."""
     shutil.copytree(ROOT / "configs", tmp_path / "configs")
     shutil.copytree(ROOT / "artifacts", tmp_path / "artifacts")
     simulation_yaml = tmp_path / "configs" / "simulation.yaml"
@@ -152,3 +161,8 @@ def test_the_three_commands_write_their_tables(tmp_path):
     assert list(cases.columns) == ["case", *SUMMARY_COLUMNS]
     assert cases["case"].nunique() == len(simulation["sensitivity"])
     assert (tmp_path / "results" / "sensitivity.md").exists()
+
+    worst = pd.read_csv(pipelines.compare_worst_case(settings))
+    assert list(worst.columns) == list(SUMMARY_COLUMNS)
+    assert set(worst["outages"]) == {3}
+    assert (tmp_path / "results" / "methods_worst_case.md").exists()

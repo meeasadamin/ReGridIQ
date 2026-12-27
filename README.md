@@ -10,10 +10,11 @@ limits: a 120 °C winding hot-spot and 1.5 times its rated load.
 
 ReGridIQ only advises. It never controls real equipment.
 
-> **Status: under construction.** Steps 1 to 3 of the seven build steps listed below are
+> **Status: under construction.** Steps 1 to 4 of the seven build steps listed below are
 > done: the surge after load shedding, measured on real Lahore homes; the transformer
-> temperature model, which matches the reference library; and the planner, compared with
-> three simpler methods on 1,000 simulated outages. Every number this project reports comes
+> temperature model, which matches the reference library; the planner, compared with three
+> simpler methods on 1,000 simulated outages; and a LightGBM surge forecast, tested on later
+> months. Every number this project reports comes
 > from the code and data in this repository.
 
 ## First result: the surge after load shedding
@@ -29,14 +30,14 @@ was measured: [docs/DATA.md](docs/DATA.md).
 ## Second result: the planner against three simpler methods
 
 On 1,000 simulated outages, at a station whose transformer reaches its rating at the daily
-peak, with real Lahore temperatures:
+peak, with real Lahore temperatures, and surge forecasts as far off as step 4 measured:
 
 | Method | Went over a limit | Average customer wait |
 |---|---|---|
 | All at once | 4.9% | 0.0 min |
 | One fixed delay (14 min, tuned) | 1.6% | 34.9 min |
 | Lookup table by outage length and temperature (tuned) | 1.4% | 32.9 min |
-| Planner with a 10% safety margin (tuned) | 0.3% | 0.5 min |
+| Planner with a 10% safety margin (tuned) | 1.0% | 0.6 min |
 
 Only about 5% of outages need any wait. The simpler methods wait the same in all of them;
 the planner waits only when its forecast says the next feeder would break a limit. Each
@@ -48,9 +49,24 @@ peak, switching every feeder on at once broke no limit in 1,000 outages. ReGridI
 the most loaded stations.
 
 The planner is only as safe as its surge forecast. If the real surge is 40% bigger than
-measured, it goes over a limit as often as switching all at once (13.6% of outages), and if
-the surge fades twice as slowly, no method's waits help. How the methods were compared, and
-every case: [docs/EVALUATION.md](docs/EVALUATION.md).
+measured, it goes over a limit almost as often as switching all at once (13.4% of outages,
+against 13.6%), and if the surge fades twice as slowly, no method's waits help. How the
+methods were compared, and every case: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Third result: forecasting the surge
+
+LightGBM forecasts the surge from the outage length, the time, the temperature and the load
+before the outage. Trained on June to December 2018 and tested on 100 shared outages from
+January to May 2019, its mean absolute error is 0.331 against 0.354 for the average surge
+for that outage length: 6.5% better, which only just passes. It is not a sure win: in
+10,000 resamples of the test outages, LightGBM is better in 87%.
+
+The homes that lost supply together are 3 to 19 per outage, so most of the error is the
+noise of single homes. A feeder of 800 homes would keep about 29% of the surge's excess,
+not the 15% step 3 assumed, and most of that is the model under-predicting 2019. With that
+error the planner still beats the lookup table (above). With the 85% the small groups show,
+it stays under the 2% target but goes over a limit a little more often than the lookup
+table (1.6% against 1.4%). Details: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Why it matters
 

@@ -1,0 +1,3 @@
+model,mae,events
+bucket average,0.35377838769781467,100
+LightGBM,0.33107974701227894,100

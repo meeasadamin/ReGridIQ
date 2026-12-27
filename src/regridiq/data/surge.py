@@ -35,6 +35,8 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from regridiq.data.precon import HOT_MONTHS
 from regridiq.data.runs import true_runs
+from regridiq.data.weather import temperature_at
+from regridiq.surge.shape import surge_multiplier
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -111,6 +113,76 @@ def _around_outages(
     if not parts:
         return pd.DataFrame(columns=list(EVENT_COLUMNS))
     return pd.concat(parts, ignore_index=True)[list(EVENT_COLUMNS)]
+
+
+# Step 4's surge model learns from shared outages: the homes that lost supply together in
+# one load shedding, read together like a small feeder (one home alone is too noisy).
+SURGE_FROM_MIN = 3  # as fit_shape: the first minutes back are only partly powered
+FIRST_HOUR_MIN = 60
+EVENT_TABLE_COLUMNS = (
+    "start",  # when the first of the homes lost supply
+    "homes",
+    "outage_min",  # the homes' median outage length
+    "hour",  # when supply came back (the homes' median), Pakistan time
+    "month",
+    "weekday",
+    "ambient_c",
+    "load_before_kw",  # load over normal load in the hour before the outage
+    "first_hour",  # load over normal load in minutes 3 to 59 after supply came back
+    "peak",  # first_hour read as the peak of step 1's surge shape
+)
+
+
+def shared_outage_events(
+    houses: pd.DataFrame,
+    outages: pd.DataFrame,
+    temperatures: pd.Series,
+    *,
+    hold_min: float,
+    fade_min: float,
+    within_min: int = 15,
+) -> pd.DataFrame:
+    """One row per shared outage: the home outages that start within within_min minutes of
+    the one before, as the outage rule found them. Columns in EVENT_TABLE_COLUMNS.
+
+    The surge is a ratio of sums over all the event's homes, as surge_curve reads it, over
+    minutes 3 to 59. An hour is far less noisy than the first 12 minutes. It becomes a peak
+    through step 1's shape (hold_min, then a straight fade over fade_min): the first hour
+    holds this share of the peak's excess on average, so peak = 1 + (first_hour - 1) / share.
+    Events with no reading or normal load in their first hour are left out.
+    """
+    outages = outages.sort_values("start", ignore_index=True)
+    event = (outages["start"].diff() > pd.Timedelta(minutes=within_min)).cumsum()
+    keys = outages.assign(event=event).rename(columns={"start": "outage_start"})
+    keys = keys[["house", "outage_start", "event"]]
+
+    def ratio(frame: pd.DataFrame) -> pd.Series:
+        measured = frame.dropna(subset=["load_kw", "normal_kw"]).merge(
+            keys, on=["house", "outage_start"]
+        )
+        sums = measured.groupby("event")[["load_kw", "normal_kw"]].sum()
+        return sums["load_kw"] / sums["normal_kw"]
+
+    after = surge_after_outages(houses, outages, window_min=FIRST_HOUR_MIN)
+    before = _around_outages(
+        houses, outages, anchor="start", first_minute=-60, length=60, days=7
+    )
+    events = outages.groupby(event).agg(
+        start=("start", "min"),
+        back=("end", "median"),
+        homes=("house", "nunique"),
+        outage_min=("minutes", "median"),
+    )
+    events["first_hour"] = ratio(after[after["minute"] >= SURGE_FROM_MIN])
+    events["load_before_kw"] = ratio(before)
+    events = events.dropna(subset=["first_hour"])
+    back = events["back"].dt
+    events["hour"], events["month"], events["weekday"] = back.hour, back.month, back.day_of_week
+    events["ambient_c"] = [temperature_at(temperatures, moment) for moment in events["back"]]
+    minutes = np.arange(SURGE_FROM_MIN, FIRST_HOUR_MIN)
+    share = float(np.mean(surge_multiplier(minutes, 2.0, hold_min, fade_min) - 1))
+    events["peak"] = 1 + (events["first_hour"] - 1) / share
+    return events.reset_index(drop=True)[list(EVENT_TABLE_COLUMNS)]
 
 
 def _settled(usage: FloatArray) -> FloatArray:

@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from regridiq.config import ModelConfig
     from regridiq.data.surge import SurgeShape
     from regridiq.domain import Station
+    from regridiq.surge.predict import Lead
 
 
 def _save(tables: dict[Path, pd.DataFrame]) -> list[Path]:
@@ -191,7 +192,7 @@ def compare_methods(settings: Settings) -> Path:
 
 
 def run_sensitivity(settings: Settings) -> Path:
-    """Step 3: the six "when the assumptions change" cases; save results/sensitivity.csv."""
+    """Step 3: every "when the assumptions change" case; save results/sensitivity.csv."""
     from regridiq.simulation.evaluate import write_table
     from regridiq.simulation.tune import load_tuned
     from regridiq.simulation.tune import run_sensitivity as sensitivity_table
@@ -224,11 +225,156 @@ def _simulation_inputs(settings: Settings) -> tuple[ModelConfig, Station, pd.Ser
     return config, station, temperatures
 
 
-def train_surge_model(settings: Settings) -> Path:
-    """Step 4: train LightGBM on earlier months, compare with the bucket average on later
-    months, save artifacts/surge_model.txt and results/surge_prediction.csv.
+def compare_worst_case(settings: Settings) -> Path:
+    """Step 4: the four methods again with forecasts as far off as on the test outages of
+    3 to 19 homes (worst_case_prediction_error), the planner's margin tuned again on them.
+    Saves results/methods_worst_case.csv and .md.
     """
-    raise NotBuiltYet(4, "training the surge model")
+    from dataclasses import replace
+
+    from regridiq.simulation.evaluate import run_methods, summarise, write_table
+    from regridiq.simulation.scenarios import Scenario, sample_scenarios
+    from regridiq.simulation.tune import load_tuned, tune_margin
+
+    config, station, temperatures = _simulation_inputs(settings)
+    error = config.simulation.worst_case_prediction_error
+    if error is None:
+        raise ValueError("configs/simulation.yaml has no worst_case_prediction_error")
+    worst = config.model_copy(
+        update={"simulation": config.simulation.model_copy(update={"prediction_error": error})}
+    )
+
+    def outages(seed: int) -> list[Scenario]:
+        return sample_scenarios(
+            worst.simulation.outages_per_set,
+            seed=seed,
+            station=station,
+            surge=worst.surge,
+            simulation=worst.simulation,
+            temperatures=temperatures,
+        )
+
+    margin = tune_margin(outages(worst.simulation.seed_tune), station, worst)
+    tuned = load_tuned(settings.artifacts_dir / "tuning.json", config.simulation)
+    results = run_methods(
+        outages(worst.simulation.seed_test), station, worst, replace(tuned, safety_margin=margin)
+    )
+    note = (
+        f"Forecasts off by {error:.0%} of the surge's excess. The planner's safety margin, "
+        f"tuned again on these forecasts: {margin:.0%}. The other methods use no forecast, "
+        "so they keep their settings."
+    )
+    return write_table(
+        summarise(results), settings.results_dir / "methods_worst_case.csv", note=note
+    )
+
+
+@dataclass(frozen=True)
+class SurgeModelReport:
+    """What `regridiq surge train` found, for the command to print."""
+
+    written: list[Path]
+    comparison: pd.DataFrame  # mean absolute error on the test months, one row per model
+    train_events: int
+    test_from: str
+    small_group_error: float  # as a share of the surge's excess, on the test outages
+    feeder_error: float  # the same, left over at feeder size
+    lead: Lead  # LightGBM's lead over the average, and how sure it is
+    bias: dict[str, float]  # each model's mean forecast minus the measured peak
+
+
+def train_surge_model(settings: Settings) -> SurgeModelReport:
+    """Step 4: train LightGBM on earlier months, compare with the bucket average on later
+    months, measure the forecast error, save artifacts/surge_model.txt and
+    results/surge_prediction.csv and .md.
+
+    The saved model is trained again on every month, for the app; the comparison and the
+    errors come from the one trained on the earlier months only.
+    """
+    import pandas as pd
+
+    from regridiq.config import load_config
+    from regridiq.data.surge import shared_outage_events
+    from regridiq.surge.predict import (
+        TARGET,
+        BucketMean,
+        SurgeModel,
+        compare_with_average,
+        forecast_errors,
+        lead_over_average,
+        time_split,
+    )
+
+    config = load_config(settings.config_dir)
+    inputs = {
+        "houses": settings.interim_dir / "precon.parquet",
+        "outages": settings.processed_dir / "outages.parquet",
+        "weather": settings.interim_dir / "lahore_temperature.parquet",
+    }
+    missing = [str(path) for path in inputs.values() if not path.exists()]
+    if missing:
+        raise FileNotFoundError(
+            f"{', '.join(missing)} missing: run `regridiq data prepare` and `data surge` first"
+        )
+    events = shared_outage_events(
+        pd.read_parquet(inputs["houses"]),
+        pd.read_parquet(inputs["outages"]),
+        pd.read_parquet(inputs["weather"])["temperature_c"],
+        hold_min=config.surge.hold_min,
+        fade_min=config.surge.fade_min,
+    )
+    train, test = time_split(events, config.surge.model_test_from)
+    comparison = compare_with_average(train, test)
+    peaks = test[TARGET].to_numpy(dtype=float)
+    average = BucketMean().fit(train).predict(test)
+    predicted = SurgeModel().fit(train).predict(test)
+    errors = forecast_errors(
+        peaks,
+        predicted,
+        test["homes"],
+        feeder_homes=config.network.feeders.customers_per_feeder[0],
+    )
+    lead = lead_over_average(peaks, average, predicted)
+    bias = {
+        "bucket average": float((average - peaks).mean()),
+        "LightGBM": float((predicted - peaks).mean()),
+    }
+
+    results = settings.results_dir / "surge_prediction.csv"
+    results.parent.mkdir(parents=True, exist_ok=True)
+    comparison.to_csv(results, index=False)
+    lines = [
+        f"| Model ({len(test)} shared outages from {config.surge.model_test_from}) "
+        "| Mean absolute error of the peak |",
+        "|---|---|",
+        *(f"| {row.model} | {row.mae:.3f} |" for row in comparison.itertuples()),
+        "",
+        f"Trained on {len(train)} shared outages before {config.surge.model_test_from}. "
+        f"Forecast error as a share of the surge's excess: {errors.small_groups:.0%} on the "
+        f"test outages (3 to 19 homes each), {errors.feeder:.0%} left on a feeder of "
+        f"{config.network.feeders.customers_per_feeder[0]} homes.",
+        "",
+        f"How sure: LightGBM's error is {lead.gain:.3f} lower. Resampling the test outages "
+        f"10,000 times, it is lower in {lead.share_won:.0%} of them, and 90% of the leads fall "
+        f"between {lead.low:.3f} and {lead.high:.3f}.",
+        "",
+        "Bias, the mean forecast minus the measured peak: "
+        f"bucket average {bias['bucket average']:+.3f}, LightGBM {bias['LightGBM']:+.3f}.",
+    ]
+    results.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    events_path = settings.processed_dir / "surge_outages.parquet"
+    events.to_parquet(events_path)
+    model = SurgeModel().fit(events).save(settings.artifacts_dir / "surge_model.txt")
+    return SurgeModelReport(
+        written=[model, results, results.with_suffix(".md"), events_path],
+        comparison=comparison,
+        train_events=len(train),
+        test_from=config.surge.model_test_from,
+        small_group_error=errors.small_groups,
+        feeder_error=errors.feeder,
+        lead=lead,
+        bias=bias,
+    )
 
 
 def evaluate_agent(settings: Settings) -> Path:

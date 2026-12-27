@@ -13,8 +13,15 @@ shed_feeders: [4, 10]        # how many of the 10 feeders were shed
 ambient_c: [25, 47]          # air temperature, °C, when no weather history is downloaded
 
 # How wrong a surge forecast is: the predicted peak excess is the true one times a random
-# factor with this relative spread (assumed until step 4 measures the real prediction error).
-prediction_error: 0.15
+# factor with this relative spread. MEASURED in step 4 (`regridiq surge train`): LightGBM's
+# error on the January-May 2019 outages, as a share of the surge's excess, with the noise of
+# single homes taken out to leave what a feeder of 800 homes would see. Most of it is a
+# bias: the model under-predicted those months by 0.14 (docs/EVALUATION.md). Step 3 assumed
+# 0.15.
+prediction_error: 0.29
+# The same error on the test outages as they are, 3 to 19 homes each, noise and all. The
+# worst case (`regridiq simulate worst-case`) tunes the planner's margin again for it.
+worst_case_prediction_error: 0.85
 
 breach_rate_max: 0.02        # the target: over a limit in 2% of outages or fewer
 
@@ -37,7 +44,9 @@ sensitivity:
   - name: Surge fades twice as slowly (340 min, not 170)
     fade_min: 340
   - name: Predictions much less accurate
-    prediction_error: 0.4    # assumed meaning of "much less accurate"
+    prediction_error: 0.6    # assumed meaning of "much less accurate": about twice the measured 0.29
+  - name: Forecasts 0.14 too low every time (as step 4's model was on 2019)
+    forecast_bias: -0.14
   - name: Surge 40% smaller
     surge_scale: 0.6
   - name: A busy station (88% loaded at its peak, not 100%)

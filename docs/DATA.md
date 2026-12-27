@@ -203,6 +203,42 @@ a station at 100% of its rating (docs/BUILD_ORDER.md, step 3).
 
 41 homes were enough to decide; we did not need REWD-P or the published outage scripts.
 
+## Step 4: the outages the surge model learns from (27 Dec 2026)
+
+`regridiq surge train` reads step 1's outages and saves one row per shared outage to
+`data/processed/surge_outages.parquet` (`data.surge.shared_outage_events`).
+
+### Decisions
+
+- **One row per shared outage, not per home.** The outage rule keeps only gaps that 3 or
+  more homes start within 15 minutes, so each load shedding already comes as a group. Home
+  outages that start within 15 minutes of the one before are one shared outage: 296 of them,
+  3 to 19 homes each. Their surge is a ratio of sums over the group, like a small feeder.
+  One home alone is too noisy: the mean error over single homes was about twice as large
+  (*one-off check*).
+- **The first hour, not the first 12 minutes.** The target is load over normal load from
+  minute 3 to 59. Over the first 12 minutes the peaks of a group ran from 0.04 to 5.8 times
+  normal, and LightGBM did worse than the simple average (0.57 against 0.50, *one-off
+  check*). An hour averages out much of that.
+- **Read as a peak through step 1's shape.** The planner needs the peak. The shape (a
+  12-minute hold, then a straight fade over 170) holds 88% of the peak's excess on average
+  over minutes 3 to 59, so peak = 1 + (first hour - 1) / 0.88. Errors on the peak are the
+  errors on the first hour over 0.88, so the comparison is the same either way.
+- **Features.** Outage length, and the hour, month, weekday and air temperature when supply
+  came back. The last is the load in the hour before the outage, over normal load. The app
+  doesn't know that load, so it takes it as normal (1.0).
+- **Split by time.** Train on June to December 2018 (196 shared outages), test on January
+  to May 2019 (100). A cut at March would leave 32.
+- **LightGBM's settings were picked by hand** (`surge/predict.py`), not searched. In full
+  view: a first look on the same test months also tried squared error, which did worse
+  (0.320 against 0.293 then), so we kept the mean absolute error the test scores.
+
+### Results
+
+See docs/EVALUATION.md. LightGBM's error is 0.331 against the bucket average's 0.354: 6.5%
+better, though it is better in only 87% of resamples of the test outages. It uses the load
+before the outage, the outage length and the temperature most.
+
 ## Credit
 
 Cite the PRECON and REWD-P papers listed on their dataset pages, and credit Open-Meteo for

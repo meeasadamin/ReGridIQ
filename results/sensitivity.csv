@@ -2,23 +2,27 @@ case,method,outages,over_limit_share,mean_customer_wait_min
 Surge 40% bigger,all_at_once,1000,0.136,0.0
 Surge 40% bigger,fixed_delay,1000,0.089,34.853016519415235
 Surge 40% bigger,lookup_table,1000,0.091,32.925658576688456
-Surge 40% bigger,planner,1000,0.136,0.5335389453832747
+Surge 40% bigger,planner,1000,0.134,0.5764351574280588
 "Surge fades twice as slowly (340 min, not 170)",all_at_once,1000,0.15,0.0
 "Surge fades twice as slowly (340 min, not 170)",fixed_delay,1000,0.147,34.853016519415235
 "Surge fades twice as slowly (340 min, not 170)",lookup_table,1000,0.143,32.925658576688456
-"Surge fades twice as slowly (340 min, not 170)",planner,1000,0.15,0.5335389453832747
+"Surge fades twice as slowly (340 min, not 170)",planner,1000,0.146,0.5764351574280588
 Predictions much less accurate,all_at_once,1000,0.049,0.0
 Predictions much less accurate,fixed_delay,1000,0.016,34.853016519415235
 Predictions much less accurate,lookup_table,1000,0.014,32.925658576688456
-Predictions much less accurate,planner,1000,0.012,0.6439851228808012
+Predictions much less accurate,planner,1000,0.016,0.7891341981960466
+Forecasts 0.14 too low every time (as step 4's model was on 2019),all_at_once,1000,0.049,0.0
+Forecasts 0.14 too low every time (as step 4's model was on 2019),fixed_delay,1000,0.016,34.853016519415235
+Forecasts 0.14 too low every time (as step 4's model was on 2019),lookup_table,1000,0.014,32.925658576688456
+Forecasts 0.14 too low every time (as step 4's model was on 2019),planner,1000,0.047,0.06830635028420551
 Surge 40% smaller,all_at_once,1000,0.0,0.0
 Surge 40% smaller,fixed_delay,1000,0.0,34.853016519415235
 Surge 40% smaller,lookup_table,1000,0.0,32.925658576688456
-Surge 40% smaller,planner,1000,0.0,0.5335389453832747
+Surge 40% smaller,planner,1000,0.0,0.5764351574280588
 "A busy station (88% loaded at its peak, not 100%)",all_at_once,1000,0.0,0.0
 "A busy station (88% loaded at its peak, not 100%)",fixed_delay,1000,0.0,34.853016519415235
 "A busy station (88% loaded at its peak, not 100%)",lookup_table,1000,0.0,32.925658576688456
-"A busy station (88% loaded at its peak, not 100%)",planner,1000,0.0,0.0
+"A busy station (88% loaded at its peak, not 100%)",planner,1000,0.0,0.005919648835652109
 A less busy station (65% loaded at its peak),all_at_once,1000,0.0,0.0
 A less busy station (65% loaded at its peak),fixed_delay,1000,0.0,34.853016519415235
 A less busy station (65% loaded at its peak),lookup_table,1000,0.0,32.925658576688456

@@ -53,8 +53,8 @@ def forecast_surge(
 ) -> list[SurgeForecast]:
     """A forecast for every shed feeder, from the expected peak plus the margin.
 
-    Step 4 replaces expected_peak with the LightGBM model in surge/predict.py, which can tell
-    feeders apart; until then every shed feeder gets the same forecast, and station is unused.
+    Every shed feeder gets the same forecast, and station is unused. The app uses this until
+    step 4's model is trained (surge.predict.model_forecast); the simulation does not use it.
     """
     peak = expected_peak(situation.outage_min, situation.ambient_c, surge)
     return [

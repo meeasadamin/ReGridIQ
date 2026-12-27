@@ -24,7 +24,8 @@ def test_config_files_load_and_match_the_plan():
     assert config.simulation.breach_rate_max == 0.02
     assert config.simulation.fixed_delay_min == 15
     assert config.simulation.planner.safety_margin == 0.5
-    assert len(config.simulation.sensitivity) == 6
+    assert len(config.simulation.sensitivity) == 7
+    assert config.simulation.prediction_error == 0.29  # measured in step 4
 
 
 def test_priority_feeders_must_exist(tmp_path):

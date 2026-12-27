@@ -30,3 +30,8 @@ fade_min: 170
 # step 4's model measures the effect of temperature properly.
 heat_gain_per_c: 0.0
 heat_base_c: 30
+
+# Step 4's surge model trains on the shared outages before this date (June to December 2018)
+# and is tested on the later ones (January to May 2019): split by time, never at random.
+# A cut at March would leave only 32 test outages.
+model_test_from: "2019-01-01"

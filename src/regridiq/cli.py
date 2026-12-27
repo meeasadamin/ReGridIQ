@@ -241,9 +241,18 @@ def simulate_compare() -> None:
 
 @simulate_app.command("sensitivity")
 def simulate_sensitivity() -> None:
-    """Run the six "when the assumptions change" cases."""
-    with console.status("Six cases, 1,000 outages each (several minutes)"):
+    """Run every "when the assumptions change" case in configs/simulation.yaml."""
+    with console.status("Seven cases, 1,000 outages each (several minutes)"):
         path = pipelines.run_sensitivity(get_settings())
+    console.print(path.with_suffix(".md").read_text(encoding="utf-8"))
+    console.print(f"wrote {path}")
+
+
+@simulate_app.command("worst-case")
+def simulate_worst_case() -> None:
+    """The four methods with forecasts as far off as step 4 measured on small groups."""
+    with console.status("Tuning the margin again and comparing (several minutes)"):
+        path = pipelines.compare_worst_case(get_settings())
     console.print(path.with_suffix(".md").read_text(encoding="utf-8"))
     console.print(f"wrote {path}")
 
@@ -282,7 +291,33 @@ def plan(
 @surge_app.command("train")
 def surge_train() -> None:
     """Train LightGBM on earlier months and compare it with the average on later ones."""
-    console.print(f"wrote {pipelines.train_surge_model(get_settings())}")
+    with console.status("Reading the shared outages and training (about a minute)"):
+        report = pipelines.train_surge_model(get_settings())
+    table = Table("Model", "Mean absolute error of the peak", "Test outages")
+    for row in report.comparison.itertuples():
+        table.add_row(str(row.model), f"{row.mae:.3f}", f"{row.events:,}")
+    console.print(
+        f"Trained on {report.train_events:,} shared outages before {report.test_from}, "
+        "tested on the later ones:"
+    )
+    console.print(table)
+    lead = report.lead
+    console.print(
+        f"How sure: LightGBM is better in {lead.share_won:.0%} of 10,000 resamples of the test "
+        f"outages; 90% of its leads fall between {lead.low:.3f} and {lead.high:.3f}."
+    )
+    console.print(
+        "Bias (mean forecast minus measured peak): "
+        + ", ".join(f"{model} {value:+.3f}" for model, value in report.bias.items())
+    )
+    console.print(
+        "Forecast error, as a share of the surge's excess: "
+        f"{report.small_group_error:.0%} on the test outages (3 to 19 homes each), "
+        f"{report.feeder_error:.0%} left at feeder size. configs/simulation.yaml takes them "
+        "as worst_case_prediction_error and prediction_error."
+    )
+    for path in report.written:
+        console.print(f"wrote {path}")
 
 
 # --- Step 6 ----------------------------------------------------------------------------

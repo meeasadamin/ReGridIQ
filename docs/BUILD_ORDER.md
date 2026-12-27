@@ -119,7 +119,8 @@ Write `surge/shape.py`, `planner/methods.py`, `planner/greedy.py`, the step 3 fu
 than the lookup table and go over a limit no more often. If it doesn't, fix the margin (or
 the planner) first.
 
-Run all six sensitivity cases and publish every row, good or bad.
+Run all the sensitivity cases (six in step 3, seven from step 4) and publish every row,
+good or bad.
 
 **Outcome (26 Dec 2026): checkpoint passed, on a station at its rating.** On 1,000 new
 outages (seed 202) the planner waits 0.5 minutes on average, against the lookup table's
@@ -177,6 +178,40 @@ never at random: train on earlier months, test on later ones.
 Then run step 3's comparison again, with the model's measured error in place of the assumed
 `prediction_error` in `configs/simulation.yaml`. If the predictions are weak, keep a bigger
 safety margin and say so in the results.
+
+**Outcome (27 Dec 2026): passed, only just.** On the 100 shared outages of January to May
+2019, LightGBM's mean absolute error is 0.331 against the bucket average's 0.354, 6.5% better
+(`results/surge_prediction.md`). Not a sure win: it is better in 87% of 10,000 resamples of
+the test outages. The model was not tuned further, because the data ends in May 2019: any
+change would be judged on the same 100 outages already looked at.
+
+Decided on the way (docs/DATA.md, step 4):
+
+- **One row per shared outage** (3 to 19 homes that lost supply together: 296 of them), not
+  per home, and **the surge over the first hour** read as a peak through step 1's shape. On
+  the first 12 minutes the groups were so noisy that LightGBM lost to the average.
+- **Train on June to December 2018, test on January to May 2019.** A March cut would leave
+  32 test outages.
+- **The forecast error at feeder size.** Most of the error is single-home noise. Taking it
+  out leaves 29% of the surge's excess for a feeder of 800 homes (in place of the assumed
+  15%), and the groups as they are give 85%, run as a worst case. Most of the 29% is a bias:
+  the model under-predicted 2019 by 0.14.
+- **The app** forecasts with the model (`services.predict_surge`). It doesn't know the load
+  before the outage, so takes it as normal.
+- **A sensitivity case moved:** "predictions much less accurate" is now 60%, about twice the
+  measured error, in place of 40%.
+
+Step 3 again, with the measured 29%: the tuned settings did not change (14 minutes, 10%
+margin). The planner goes over a limit in 1.0% of outages at 0.6 minutes, against the lookup
+table's 1.4% at 32.9: the checkpoint still passes. In the worst case (85%, margin tuned
+again, still 10%) the planner goes over in 1.6% at 1.1 minutes: under the 2% target, but
+more often than the lookup table. Forecasts that scatter at random, even 85%, needed no
+bigger margin, so the results keep 10%.
+
+But the bias does. In the new sensitivity case 4, every forecast 0.14 too low as on 2019,
+the planner goes over a limit in 4.7% of outages, almost as often as all at once (4.9%).
+**Open:** the margin that a 0.14 bias needs, and what it costs in waiting, is being
+measured; then decide whether the planner keeps 10% or plans for the bias.
 
 ## Step 5. Streamlit app: map, plan, what-if and approval
 

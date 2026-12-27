@@ -8,7 +8,7 @@ has something to protect against.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -91,6 +91,15 @@ def sample_scenarios(
             )
         )
     return scenarios
+
+
+def with_forecast_bias(scenario: Scenario, bias: float) -> Scenario:
+    """The same scenario with every forecast peak moved by bias (negative: too low), as step
+    4's model was too low on 2019. Never below normal load; the truth stays."""
+    return replace(
+        scenario,
+        predicted_peaks={f: max(p + bias, 1.0) for f, p in scenario.predicted_peaks.items()},
+    )
 
 
 def forecasts(scenario: Scenario, surge: SurgeConfig, *, margin: float) -> list[SurgeForecast]:

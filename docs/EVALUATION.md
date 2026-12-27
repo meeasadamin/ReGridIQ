@@ -31,11 +31,16 @@ first), so the comparison is about timing alone.
 1. Sample 1,000 outages (seed 101): outage length 1 to 8 hours, 4 to 10 feeders shed, and
    a real hour from Lahore's May to September history, so the time of day and the air
    temperature go together (without the history: any time, 25 to 47 °C). Each feeder gets a
-   true surge, and a forecast that is off by the assumed prediction error.
+   true surge, and a forecast that is off by the prediction error step 4 measured (29% of
+   the surge's excess; step 3 first assumed 15%).
 2. Tune the fixed delay, each lookup-table cell and the planner's safety margin to the
    smallest value that keeps "went over a limit" at 2% or less on these outages.
 3. Sample 1,000 new outages (seed 202) and run every method on them, against the true surge.
 4. Report both numbers for every method: `results/methods_test.csv` and `.md`.
+5. The worst case (`regridiq simulate worst-case`, step 4): steps 1 to 4 again with
+   forecasts as far off as on the small groups of homes they were measured on (85%), and the
+   planner's margin tuned again for them. The other methods use no forecast, so they keep
+   their settings (`results/methods_worst_case.md`).
 
 **Checkpoint:** the planner must wait less than the lookup table on average, and go over a
 limit no more often. Otherwise fix the margin before building any screens.
@@ -51,19 +56,20 @@ published, good or bad (`results/sensitivity.csv`).
 
 1. The surge is 40% bigger.
 2. The surge fades twice as slowly: over 340 minutes instead of the measured 170.
-3. The predictions are much less accurate.
-4. The surge is 40% smaller.
-5. A busy station: 88% loaded at its daily peak (the top of the plan's 75 to 88%), not 100%.
-6. A less busy station: 65% loaded at its daily peak.
+3. The predictions are much less accurate: off by 60%, about twice the measured 29%.
+4. Every forecast is 0.14 too low, as step 4's model was on 2019 (added in step 4).
+5. The surge is 40% smaller.
+6. A busy station: 88% loaded at its daily peak (the top of the plan's 75 to 88%), not 100%.
+7. A less busy station: 65% loaded at its daily peak.
 
-Cases 5 and 6 show what waiting costs where it buys nothing: step 3 found that on the busy
+Cases 6 and 7 show what waiting costs where it buys nothing: step 3 found that on the busy
 station the measured surge breaks no limit even with every feeder switched on at once.
 
 ## The other checks
 
 | Part | Test | Simpler method to beat | Target |
 |---|---|---|---|
-| Surge prediction (step 4) | Error on later months, after training on earlier ones | The average surge for that outage length | Lower mean absolute error |
+| Surge prediction (step 4) | Error on January to May 2019, after training on June to December 2018 | The average surge for that outage length | Lower mean absolute error |
 | Physics (step 2) | Our model against the reference library, 20 hours of random loads | – | Within 0.1 °C |
 | AI agent (step 6) | 40 questions in `evals/agent_questions.yaml` | – | Right tool in 36 or more, and no invented numbers |
 
@@ -79,60 +85,121 @@ project's own contribution.
 
 ## Results
 
-Every number here was written to `results/` by `uv run regridiq simulate tune`, then
-`simulate compare` and `simulate sensitivity`. The station reaches 100% of its rating at its
-daily peak (docs/ASSUMPTIONS.md, item 6). Tuned on 1,000 outages (seed 101), reported on
-1,000 others (seed 202).
+Every number here was written to `results/` by code in this repository: `uv run regridiq
+surge train` (step 4), then `simulate tune`, `simulate compare`, `simulate sensitivity` and
+`simulate worst-case`. The station reaches 100% of its rating at its daily peak
+(docs/ASSUMPTIONS.md, item 6). Tuned on 1,000 outages (seed 101), reported on 1,000 others
+(seed 202).
+
+### Surge prediction (`results/surge_prediction.md`)
+
+The surge over the first hour back, read as a peak (docs/DATA.md, step 4), on the 100
+shared outages of January to May 2019, after training on the 196 of June to December 2018:
+
+| Model | Mean absolute error of the peak |
+|---|---|
+| Average for the outage length | 0.354 |
+| LightGBM | 0.331 |
+
+LightGBM is 6.5% better: it passes, but only just, and the lead is not certain. Resampling
+the 100 test outages 10,000 times, LightGBM is better in 87% of the resamples, and 90% of its
+leads fall between -0.010 and 0.055: a tie can't be ruled out. Two reasons it can't do much
+better:
+
+- **The groups are small.** Each shared outage is 3 to 19 homes, and most of the error is
+  the noise of single homes. Fitting the squared errors against 1 / homes leaves about 0.15
+  that would stay on a feeder of 800 homes: 29% of the surge's excess. On the groups as they
+  are, the error is 85% of the excess.
+- **Most of what stays is a bias.** The model under-predicted the 2019 months by 0.14 on
+  average: their excess was 0.53 against 0.46 in 2018, and nothing in the features says
+  why. Without the bias the spread would be about 12%. Under-predicting is the dangerous
+  direction: the planner then waits too little. The simple average was less biased
+  (-0.04): LightGBM wins by scattering less, not by being right on average.
+
+Step 3's simulation takes the 29% as its prediction error, and the 85% as the worst case.
+Those forecasts are off at random, not biased, so sensitivity case 4 adds the bias: every
+forecast 0.14 too low.
+
+The app doesn't know the load in the hour before an outage, LightGBM's most used feature,
+and takes it as normal. Tested that way, the error is 0.334 rather than 0.331 (*one-off
+check*), so the guess costs little.
 
 ### The four methods (`results/methods_test.md`)
+
+With the measured 29% error. Tuning again gave the same settings as with the assumed 15%: a
+fixed delay of 14 minutes and a safety margin of 10%.
 
 | Method (1,000 outages) | Over a limit | Average wait |
 |---|---|---|
 | All at once | 4.9% | 0.0 min |
 | One fixed delay (14 min) | 1.6% | 34.9 min |
 | Lookup table by outage length and temperature | 1.4% | 32.9 min |
-| Planner with a 10% safety margin | 0.3% | 0.5 min |
+| Planner with a 10% safety margin | 1.0% | 0.6 min |
 
-The checkpoint passed. The planner waits 0.5 minutes on average against the lookup table's
-32.9, and goes over a limit in 0.3% of outages against 1.4%. In about 95% of outages no
-feeder needs to wait: the fixed delay and the lookup table wait in those too.
+The checkpoint passed. The planner waits 0.6 minutes on average against the lookup table's
+32.9, and goes over a limit in 1.0% of outages against 1.4%. In about 95% of outages no
+feeder needs to wait: the fixed delay and the lookup table wait in those too. With the
+assumed 15% error (step 3), the planner went over in 0.3% at 0.5 minutes.
+
+### The worst case (`results/methods_worst_case.md`)
+
+Forecasts off by 85%, the planner's margin tuned again on them: still 10%, because that
+already met the 2% target on the tuning outages.
+
+| Method (1,000 outages) | Over a limit | Average wait |
+|---|---|---|
+| All at once | 4.9% | 0.0 min |
+| One fixed delay (14 min) | 1.6% | 34.9 min |
+| Lookup table by outage length and temperature | 1.4% | 32.9 min |
+| Planner with a 10% safety margin | 1.6% | 1.1 min |
+
+The planner stays under the 2% target, but here it goes over a limit a little more often
+than the lookup table (1.6% against 1.4%), so the checkpoint would not pass. It still waits
+1.1 minutes, against 32.9.
 
 ### When the assumptions change (`results/sensitivity.md`)
 
-The share of outages that went over a limit. The fixed delay and the lookup table wait 34.9
-and 32.9 minutes in every case, because neither their settings nor the outages change.
+The share of outages that went over a limit, with the settings above and the measured 29%
+error. The fixed delay and the lookup table wait 34.9 and 32.9 minutes in every case,
+because neither their settings nor the outages change.
 
 | Case | All at once | One fixed delay | Lookup table | Planner | Planner's wait |
 |---|---|---|---|---|---|
-| As measured (above) | 4.9% | 1.6% | 1.4% | 0.3% | 0.5 min |
-| 1. Surge 40% bigger | 13.6% | 8.9% | 9.1% | 13.6% | 0.5 min |
-| 2. Surge fades over 340 min, not 170 | 15.0% | 14.7% | 14.3% | 15.0% | 0.5 min |
-| 3. Predictions much less accurate | 4.9% | 1.6% | 1.4% | 1.2% | 0.6 min |
-| 4. Surge 40% smaller | 0.0% | 0.0% | 0.0% | 0.0% | 0.5 min |
-| 5. Station 88% loaded at its peak | 0.0% | 0.0% | 0.0% | 0.0% | 0.0 min |
-| 6. Station 65% loaded at its peak | 0.0% | 0.0% | 0.0% | 0.0% | 0.0 min |
+| As measured (above) | 4.9% | 1.6% | 1.4% | 1.0% | 0.6 min |
+| 1. Surge 40% bigger | 13.6% | 8.9% | 9.1% | 13.4% | 0.6 min |
+| 2. Surge fades over 340 min, not 170 | 15.0% | 14.7% | 14.3% | 14.6% | 0.6 min |
+| 3. Predictions off by 60% | 4.9% | 1.6% | 1.4% | 1.6% | 0.8 min |
+| 4. Forecasts 0.14 too low every time | 4.9% | 1.6% | 1.4% | 4.7% | 0.1 min |
+| 5. Surge 40% smaller | 0.0% | 0.0% | 0.0% | 0.0% | 0.6 min |
+| 6. Station 88% loaded at its peak | 0.0% | 0.0% | 0.0% | 0.0% | 0.0 min |
+| 7. Station 65% loaded at its peak | 0.0% | 0.0% | 0.0% | 0.0% | 0.0 min |
 
 What the rows say:
 
-- **Much less accurate predictions (case 3):** the planner still goes over a limit less
-  often than the lookup table (1.2% against 1.4%), and stays under the 2% target.
-- **A bigger surge (case 1):** the planner is no safer than switching all at once. Its
-  forecast and its 10% margin both expect the measured surge, so it sees no reason to wait.
-  The fixed delay and the lookup table do a little better only because they wait anyway.
-  No method meets the 2% target.
+- **Less accurate predictions (case 3, and the worst case above):** the planner stays
+  under the 2% target, but no longer beats the lookup table on it (1.6% against 1.4%).
+- **Forecasts too low every time (case 4):** the planner is almost as unsafe as switching
+  all at once (4.7% against 4.9%). Its 10% margin adds about 0.04 to a typical excess of
+  0.44, nowhere near the 0.14 the forecasts are short by, so it hardly ever waits. This is
+  the bias step 4's model showed on 2019.
+- **A bigger surge (case 1):** the planner is barely safer than switching all at once
+  (13.4% against 13.6%). Its forecast and its 10% margin both expect the measured surge, so
+  it sees no reason to wait. The fixed delay and the lookup table do a little better only
+  because they wait anyway. No method meets the 2% target.
 - **A slower fade (case 2):** waiting tens of minutes barely helps any method. The feeders
   switched first are still surging when the last ones come on, so spreading the switches
   over half an hour hardly lowers the peak. Only waits of hours would.
-- **A smaller surge or a less loaded station (cases 4 to 6):** nothing goes over a limit,
+- **A smaller surge or a less loaded station (cases 5 to 7):** nothing goes over a limit,
   yet the fixed delay and the lookup table still keep customers waiting 33 to 35 minutes.
-  The planner waits none on the less loaded stations, and 0.5 minutes on the smaller surge,
+  The planner waits none on the less loaded stations, and 0.6 minutes on the smaller surge,
   because its forecast still expects the measured size.
 
-So the planner is only as safe as its surge forecast. The 10% margin covers the assumed
-forecast error (15%), not a surge bigger or longer than the one measured in step 1. Step 4
-replaces the assumed error with the error measured on later months and tunes the margin
-again. The fade time (170 minutes, measured in 41 homes) is the assumption most worth
-checking against whole-feeder readings (docs/ASSUMPTIONS.md, question 5).
+So the planner is only as safe as its surge forecast. The 10% margin covers forecast errors
+that scatter at random, even large ones, but not a surge that is bigger or longer than the
+one measured, nor a forecast that is too low every time, as step 4's was on 2019. The fade
+time (170 minutes, measured in 41 homes) and the surge's size on whole feeders are the
+assumptions most worth checking against real feeder readings (docs/ASSUMPTIONS.md,
+question 5).
 
 ### Earlier numbers to reproduce
 

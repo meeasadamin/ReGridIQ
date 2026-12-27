@@ -29,6 +29,7 @@ from regridiq.planner import methods
 from regridiq.planner.explain import describe_step
 from regridiq.planner.greedy import plan_restoration
 from regridiq.simulation.tune import Tuned, load_tuned
+from regridiq.surge.predict import SurgeModel, model_forecast
 from regridiq.surge.shape import forecast_surge
 
 
@@ -82,13 +83,25 @@ def tuned() -> Tuned:
     return load_tuned(get_settings().artifacts_dir / "tuning.json", get_config().simulation)
 
 
+@lru_cache(maxsize=1)
+def surge_model() -> SurgeModel | None:
+    """Step 4's LightGBM model, or None before `regridiq surge train` has saved it."""
+    path = get_settings().artifacts_dir / "surge_model.txt"
+    return SurgeModel.load(path) if path.exists() else None
+
+
 def predict_surge(situation: Situation) -> list[SurgeForecast]:
     """The surge each shed feeder will draw when switched on, with the safety margin.
 
-    Step 3 uses the surge shape in configs/surge.yaml; step 4 swaps in the LightGBM model.
+    From step 4's model once it is trained; until then, step 1's measured surge in
+    configs/surge.yaml.
     """
-    station = get_station()
-    return forecast_surge(situation, station, get_config().surge, margin=tuned().safety_margin)
+    model = surge_model()
+    if model is None:
+        return forecast_surge(
+            situation, get_station(), get_config().surge, margin=tuned().safety_margin
+        )
+    return model_forecast(situation, model, get_config().surge, margin=tuned().safety_margin)
 
 
 def make_plan(situation: Situation, method: MethodName = "planner") -> Plan:
