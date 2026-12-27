@@ -14,8 +14,9 @@ ReGridIQ only advises. It never controls real equipment.
 > done: the surge after load shedding, measured on real Lahore homes; the transformer
 > temperature model, which matches the reference library; the planner, compared with three
 > simpler methods on 1,000 simulated outages; and a LightGBM surge forecast, tested on later
-> months. Every number this project reports comes
-> from the code and data in this repository.
+> months. Step 5, the app, is built and not yet deployed: the plan with its reasons, a
+> diagram of the station, approve / change / reject, and a minute-by-minute "what if?".
+> Every number this project reports comes from the code and data in this repository.
 
 ## First result: the surge after load shedding
 
@@ -112,7 +113,7 @@ Every assumed number, with where it lives, is listed for an engineer to review i
 | 2 | Physics model, 10 feeders and 50 local transformers | Within 0.1 °C of the reference library |
 | 3 | Planner, safety margin and the three simpler methods | Results table on 1,000 new outages is in `results/` |
 | 4 | Surge prediction with LightGBM | Beats a simple average on later months |
-| 5 | Streamlit app with map, plan, "what if?" and approval | Public link works |
+| 5 | Streamlit app with station diagram, plan, "what if?" and approval | Public link works |
 | 6 | FastAPI backend and AI agent | Passes 40 test questions |
 | 7 | Tests, README, 2-minute video, engineer review | Someone else can run it from this README |
 

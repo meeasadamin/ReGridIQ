@@ -11,7 +11,7 @@ pinned feeders first, in the order given, then the rest by customers, most first
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from regridiq.domain import MethodName, Plan, PlanStep, Situation, Station
@@ -67,6 +67,42 @@ def fixed_delay(situation: Situation, station: Station, delay_min: float) -> Pla
 def lookup_table(situation: Situation, station: Station, table: LookupTable) -> Plan:
     wait = table.wait_for(situation.outage_h, situation.ambient_c)
     return _evenly_spaced("lookup_table", situation, station, wait)
+
+
+def with_switch_times(plan: Plan, station: Station, switch_at: Mapping[int, float | None]) -> Plan:
+    """The plan with the engineer's own switch times (minutes after supply can return).
+
+    A feeder whose time is None stays off. Steps follow the new times; feeders at the same
+    minute keep the switching order. The planner's reasons no longer apply, so they go, as
+    do its predicted peaks (planner.course.with_predicted_peaks fills them in again).
+    """
+    order = switching_order(plan.situation, station)
+    rank = {feeder_id: i for i, feeder_id in enumerate(order)}
+    old = {step.feeder_id: step for step in plan.steps}
+    timed = sorted(
+        ((time, feeder_id) for feeder_id, time in switch_at.items() if time is not None),
+        key=lambda pair: (pair[0], rank.get(pair[1], len(order))),
+    )
+    steps = tuple(
+        PlanStep(
+            order=i + 1,
+            feeder_id=feeder_id,
+            switch_at_min=time,
+            local_transformers_to_check=(
+                old[feeder_id].local_transformers_to_check if feeder_id in old else ()
+            ),
+        )
+        for i, (time, feeder_id) in enumerate(timed)
+    )
+    return plan.model_copy(
+        update={
+            "steps": steps,
+            "mean_customer_wait_min": mean_customer_wait(station, steps) if steps else 0.0,
+            "predicted_peak_hot_spot_c": None,
+            "predicted_peak_load_pu": None,
+            "note": "Switch times changed by the engineer.",
+        }
+    )
 
 
 def _evenly_spaced(

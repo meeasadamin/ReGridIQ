@@ -20,17 +20,22 @@ situation = situation_form("compare")
 if situation is not None:
     with until_built():
         plans = services.compare_plans(situation)
+        courses = services.predicted_courses(plans)
         st.dataframe(
             [
                 {
                     "Method": METHOD_LABELS[p.method],
                     "Average customer wait (min)": round(p.mean_customer_wait_min, 1),
-                    "Predicted peak hot spot (°C)": p.predicted_peak_hot_spot_c,
-                    "Predicted peak load (x rated)": p.predicted_peak_load_pu,
+                    "Predicted peak hot spot (°C)": round(c["hot_spot_c"].max(), 1),
+                    "Predicted peak load (x rated)": round(c["load_pu"].max(), 2),
                 }
-                for p in plans
+                for p, c in zip(plans, courses, strict=True)
             ],
             hide_index=True,
+        )
+        st.caption(
+            "Every method is checked against the surge the planner plans for, with the safety "
+            "margin. The 1,000 outages above use the true surge instead."
         )
 
 limits_caption()

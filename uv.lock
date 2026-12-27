@@ -1307,6 +1307,7 @@ name = "regridiq"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "altair" },
     { name = "anthropic" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -1341,6 +1342,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "altair", specifier = ">=5.5" },
     { name = "anthropic", specifier = ">=2.25" },
     { name = "fastapi", specifier = ">=0.120" },
     { name = "httpx", specifier = ">=0.28" },

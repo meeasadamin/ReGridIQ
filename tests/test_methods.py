@@ -13,6 +13,7 @@ from regridiq.planner.methods import (
     lookup_table,
     mean_customer_wait,
     switching_order,
+    with_switch_times,
 )
 
 TABLE = LookupTable(
@@ -63,3 +64,15 @@ def test_the_lookup_table_picks_the_cell_an_edge_starts(outage_h, ambient_c, wai
 def test_the_lookup_table_method_uses_the_cell_for_this_situation(make_station, situation):
     plan = lookup_table(situation, make_station(), TABLE)  # 6 h at 45 °C: 15 min
     assert [s.switch_at_min for s in plan.steps] == [0, 15, 30, 45]
+
+
+def test_the_engineer_can_change_the_switch_times(make_station, sample_plan):
+    """New times reorder the steps; a feeder with no time is left out. The planner's
+    reasons no longer apply, so they go."""
+    changed = with_switch_times(sample_plan, make_station(), {4: 0, 3: 30, 2: 10, 1: None})
+    assert [s.feeder_id for s in changed.steps] == [4, 2, 3]
+    assert [s.order for s in changed.steps] == [1, 2, 3]
+    assert [s.switch_at_min for s in changed.steps] == [0, 10, 30]
+    assert all(s.reason is None for s in changed.steps)
+    assert changed.mean_customer_wait_min == pytest.approx((2000 * 10 + 3000 * 30) / 9000)
+    assert "changed by the engineer" in changed.note

@@ -128,4 +128,5 @@ skipped until it is prepared. CI (GitHub Actions) runs ruff, mypy, pytest and a 
   `streamlit run app/streamlit_app.py`.
 - **API:** the Docker image (its default command), on any container host.
 - **Database:** PostgreSQL, for example a free Neon database, in `REGRIDIQ_DATABASE_URL`.
+- **Step by step:** docs/DEPLOY.md.
 - **Locally, all together:** `docker compose up --build`.

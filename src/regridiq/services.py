@@ -6,7 +6,7 @@ so the same situation always gets the same numbers.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time
 from functools import lru_cache
 
@@ -25,7 +25,7 @@ from regridiq.domain import (
     SurgeForecast,
 )
 from regridiq.network.station import build_station
-from regridiq.planner import methods
+from regridiq.planner import course, methods
 from regridiq.planner.explain import describe_step
 from regridiq.planner.greedy import plan_restoration
 from regridiq.simulation.tune import Tuned, load_tuned
@@ -123,6 +123,30 @@ def make_plan(situation: Situation, method: MethodName = "planner") -> Plan:
 def compare_plans(situation: Situation) -> list[Plan]:
     """The same situation planned by all four methods."""
     return [make_plan(situation, method) for method in METHODS]
+
+
+def predicted_courses(plans: Sequence[Plan]) -> list[pd.DataFrame]:
+    """The shared transformer's load and hot spot under each plan, minute by minute.
+
+    Every switched-on feeder draws the surge the planner plans for (with the margin), so a
+    plan by any method is judged on the same forecast as the planner's own. All run to the
+    same end, tail_min past the latest switch, so they can be drawn together.
+    """
+    station = get_station()
+    last = max((step.switch_at_min for plan in plans for step in plan.steps), default=0.0)
+    until = int(last) + get_config().simulation.tail_min
+    return [
+        course.predicted_course(plan, station, predict_surge(plan.situation), until_min=until)
+        for plan in plans
+    ]
+
+
+def change_plan(plan: Plan, switch_at: Mapping[int, float | None]) -> Plan:
+    """The plan with the engineer's own switch times (None: stays off), checked against the
+    limits on the same forecast as the planner's."""
+    station = get_station()
+    changed = methods.with_switch_times(plan, station, switch_at)
+    return course.with_predicted_peaks(changed, station, predict_surge(plan.situation))
 
 
 def explain_step(plan: Plan, order: int) -> str:

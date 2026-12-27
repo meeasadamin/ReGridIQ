@@ -8,7 +8,9 @@ import pytest
 
 from regridiq.domain import SurgeForecast
 from regridiq.physics.thermal import cold_start
+from regridiq.planner.course import predicted_course, with_predicted_peaks
 from regridiq.planner.greedy import plan_restoration
+from regridiq.planner.methods import all_at_once
 
 
 def forecasts(feeder_ids, peak=1.8, with_margin=2.2):
@@ -77,3 +79,71 @@ def test_every_step_carries_the_numbers_behind_it(config, make_station, situatio
             config.network.limits.load_pu - step.reason.predicted_peak_load_pu
         )
     assert plan.steps[0].reason.waited_min == 0
+
+
+def test_the_course_peaks_where_the_plan_said_it_would(config, make_station, situation):
+    """Minute by minute, the plan's own numbers: the highest hot spot and load are the ones
+    its steps predicted, and it runs until after_min past the last switch."""
+    warm = situation.model_copy(update={"ambient_c": 35.0})
+    station = make_station(peak_kva=9000)
+    plan = plan_for(config, station, warm)
+    horizon = config.simulation.planner.horizon_min
+    course = predicted_course(
+        plan,
+        station,
+        forecasts(warm.shed_feeders),
+        after_min=horizon,
+        start=cold_start(warm.ambient_c),
+    )
+    assert list(course.columns) == ["minute", "load_pu", "hot_spot_c"]
+    assert course["minute"].tolist() == list(range(int(plan.steps[-1].switch_at_min) + horizon))
+    assert course["hot_spot_c"].max() == pytest.approx(plan.predicted_peak_hot_spot_c)
+    assert course["load_pu"].max() == pytest.approx(plan.predicted_peak_load_pu)
+
+
+def test_all_at_once_goes_over_the_limits_the_planner_keeps_to(config, make_station, situation):
+    warm = situation.model_copy(update={"ambient_c": 35.0})
+    station = make_station(peak_kva=9000)
+    surge, start = forecasts(warm.shed_feeders), cold_start(warm.ambient_c)
+    limits = config.network.limits
+    at_once = predicted_course(all_at_once(warm, station), station, surge, start=start)
+    planner = predicted_course(plan_for(config, station, warm), station, surge, start=start)
+    assert at_once["load_pu"].max() > limits.load_pu
+    assert planner["load_pu"].max() <= limits.load_pu
+    assert planner["hot_spot_c"].max() <= limits.hot_spot_c
+
+
+def test_courses_can_run_to_the_same_end_to_be_drawn_together(config, make_station, situation):
+    station = make_station(peak_kva=1000)
+    course = predicted_course(
+        all_at_once(situation, station),
+        station,
+        forecasts(situation.shed_feeders),
+        after_min=60,
+        until_min=300,
+        start=cold_start(situation.ambient_c),
+    )
+    assert len(course) == 300
+
+
+def test_a_plan_is_checked_against_the_limits_on_its_course(config, make_station, situation):
+    warm = situation.model_copy(update={"ambient_c": 35.0})
+    station = make_station(peak_kva=9000)
+    surge, start = forecasts(warm.shed_feeders), cold_start(warm.ambient_c)
+    at_once = with_predicted_peaks(all_at_once(warm, station), station, surge, start=start)
+    assert not at_once.safe_plan_found
+    assert at_once.predicted_peak_load_pu > config.network.limits.load_pu
+    planned = plan_for(config, station, warm)
+    checked = with_predicted_peaks(planned, station, surge, start=start)
+    assert checked.safe_plan_found
+    assert checked.predicted_peak_hot_spot_c == pytest.approx(planned.predicted_peak_hot_spot_c)
+
+
+def test_a_plan_that_leaves_a_shed_feeder_off_is_not_safe(config, make_station, situation):
+    station = make_station(peak_kva=1000)
+    plan = all_at_once(situation, station)
+    partial = plan.model_copy(update={"steps": plan.steps[:-1]})
+    checked = with_predicted_peaks(
+        partial, station, forecasts(situation.shed_feeders), start=cold_start(situation.ambient_c)
+    )
+    assert not checked.safe_plan_found

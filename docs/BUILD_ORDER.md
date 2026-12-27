@@ -223,9 +223,32 @@ the what-if page, add the transformer's predicted hot spot and load, minute by m
 
 **Tests:** `tests/test_explain.py`. `tests/test_app.py` already checks that every page runs.
 
-To deploy: Streamlit Community Cloud (or the Docker image) with a free PostgreSQL database
-in `REGRIDIQ_DATABASE_URL`. Commit `artifacts/`: the app needs the files steps 1 to 4 wrote
+To deploy (step by step in docs/DEPLOY.md): Streamlit Community Cloud (or the Docker image)
+with a free PostgreSQL database in `REGRIDIQ_DATABASE_URL`. Commit `artifacts/`: the app needs the files steps 1 to 4 wrote
 there, because the raw data is not deployed.
+
+**Outcome (28 Dec 2026): built; not yet deployed.**
+
+- **Explanations** (`planner/explain.py`): one sentence per step, from the numbers the
+  planner recorded. For example: "Feeder 10 (1,310 customers) at minute 112: waited 112 min
+  for the hot spot to cool; predicted peak 120 °C, at the limit, and 1.03 times rated load."
+- **What if?**: the shared transformer's hot spot and load, minute by minute, for the
+  planner and for all at once (`planner/course.py`, drawn by `charts.course_chart`). Each
+  plan's course is worked out from the same surge forecast, with the margin, that the
+  planner uses, so its peaks are exactly the ones the plan's steps predicted (a test checks
+  this). At 45 °C after a 6-hour outage at 8 pm, all at once reaches 139 °C; the planner
+  holds 120 °C.
+- **Restoration plan**: a one-line diagram of the station (transformer, 11 kV busbar, a
+  breaker per feeder coloured by when it switches on), not a map: the simulated station has
+  no feeder locations. Approve, change or reject, saved with the engineer's name
+  (`save_plan`, then `record_decision`). A change edits the switch times; the changed plan
+  is checked on the same forecast before it is saved, and the page warns if it goes over a
+  limit or leaves a feeder off.
+- **Compare**: every method's predicted peaks for one situation, where only the planner's
+  were shown before.
+
+Left: deploy it (docs/DEPLOY.md). That needs a Streamlit Community Cloud account and a
+PostgreSQL database, both free.
 
 **Then start applying for jobs with the live link.**
 
