@@ -54,14 +54,19 @@ feeders:
   priority: []                        # feeders to switch on first, e.g. [4, 9] for a hospital and water works
 
 loading:
-  # Which station to model. Step 1's checkpoint decides: a real surge of about 1.5x or more
-  # means "normal"; a smaller one means "busy" (the plan's 75-88% loaded stations).
-  # Measured (docs/DATA.md): the fitted surge after May-Sep outages over 2 h peaks at 1.44x,
-  # so busy. At 65% loading not even 1.66x on every feeder at once, on a 47 °C day, breaks
-  # a limit (116 °C, 1.08x rated): there would be nothing to plan.
-  mode: busy
+  # Which station to model.
+  # Step 1's checkpoint: a real surge of about 1.5x or more means "normal"; a smaller one
+  # means "busy" (the plan's 75-88% loaded stations). The fitted surge peaked at 1.44x, so
+  # busy (docs/DATA.md).
+  # Step 3 then found the busy station (79% at its peak) never goes over a limit, even with
+  # every feeder switched on at once: 0 of 1,000 outages with Lahore's real temperatures. So
+  # "full": a station whose transformer reaches its rating at the daily peak, the most
+  # loaded end of the 11% of LESCO's 132 kV transformers that NEPRA counts as loaded above
+  # 80% (docs/ASSUMPTIONS.md). The 88% and 65% stations are sensitivity cases.
+  mode: full
   normal_peak_pu: 0.65                # assumed: normal daily peak / rating of the grid transformer
   busy_peak_pu: [0.75, 0.88]          # from the plan
+  full_peak_pu: 1.0                   # assumed: the transformer reaches its rating at the daily peak
   local_peak_utilisation: [0.6, 0.95] # assumed: normal daily peak / rating of each local transformer
   power_factor: 0.9                   # assumed: kVA = kW / 0.9
 

@@ -5,8 +5,6 @@ import pytest
 
 from regridiq.surge.shape import add_margin, expected_peak, forecast_surge, surge_multiplier
 
-pytestmark = pytest.mark.pending(step=3)
-
 
 def test_the_margin_enlarges_the_part_above_normal():
     assert add_margin(1.8, 0.5) == pytest.approx(2.2)  # the plan's 50% margin

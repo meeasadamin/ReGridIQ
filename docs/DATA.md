@@ -195,6 +195,12 @@ range, 1.66. The transformer reaches 116 °C and 1.08 times its rating, under bo
 At a 65% station no switching plan could break a limit, so there would be nothing to plan.
 At the plan's busy stations (75 to 88%), the same worst case reaches 130 to 150 °C.
 
+*Later, in step 3:* that worst case was too pessimistic to pick the station on. Over 1,000
+simulated outages with Lahore's real temperatures, the busy station (79% at its peak) never
+went over a limit, even with every feeder switched on at once: its busiest hour is midnight,
+when Lahore averages 28 °C, and a long outage cools the transformer first. So step 3 models
+a station at 100% of its rating (docs/BUILD_ORDER.md, step 3).
+
 41 homes were enough to decide; we did not need REWD-P or the published outage scripts.
 
 ## Credit

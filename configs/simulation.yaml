@@ -40,5 +40,7 @@ sensitivity:
     prediction_error: 0.4    # assumed meaning of "much less accurate"
   - name: Surge 40% smaller
     surge_scale: 0.6
-  - name: A less busy station (65% loaded, not 75-88%)
-    loading: normal
+  - name: A busy station (88% loaded at its peak, not 100%)
+    station_peak_pu: 0.88    # the top of the plan's busy range
+  - name: A less busy station (65% loaded at its peak)
+    station_peak_pu: 0.65

@@ -17,7 +17,9 @@ from regridiq.steps import NotBuiltYet
 if TYPE_CHECKING:
     import pandas as pd
 
+    from regridiq.config import ModelConfig
     from regridiq.data.surge import SurgeShape
+    from regridiq.domain import Station
 
 
 def _save(tables: dict[Path, pd.DataFrame]) -> list[Path]:
@@ -141,7 +143,19 @@ def tune_methods(settings: Settings) -> Path:
     """Step 3: tune the fixed delay, the lookup table and the safety margin on 1,000
     outages; save artifacts/tuning.json.
     """
-    raise NotBuiltYet(3, "tuning on 1,000 outages")
+    from regridiq.simulation.scenarios import sample_scenarios
+    from regridiq.simulation.tune import save_tuned, tune
+
+    config, station, temperatures = _simulation_inputs(settings)
+    scenarios = sample_scenarios(
+        config.simulation.outages_per_set,
+        seed=config.simulation.seed_tune,
+        station=station,
+        surge=config.surge,
+        simulation=config.simulation,
+        temperatures=temperatures,
+    )
+    return save_tuned(tune(scenarios, station, config), settings.artifacts_dir / "tuning.json")
 
 
 def compare_methods(settings: Settings) -> Path:
@@ -150,12 +164,64 @@ def compare_methods(settings: Settings) -> Path:
     Checkpoint: the planner must give a shorter wait than the lookup table, and go over a
     limit no more often, before any screens get built.
     """
-    raise NotBuiltYet(3, "comparing the methods on 1,000 new outages")
+    from regridiq.simulation.evaluate import run_methods, summarise, write_table
+    from regridiq.simulation.scenarios import sample_scenarios
+    from regridiq.simulation.tune import load_tuned
+
+    config, station, temperatures = _simulation_inputs(settings)
+    tuned = load_tuned(settings.artifacts_dir / "tuning.json", config.simulation)
+    scenarios = sample_scenarios(
+        config.simulation.outages_per_set,
+        seed=config.simulation.seed_test,
+        station=station,
+        surge=config.surge,
+        simulation=config.simulation,
+        temperatures=temperatures,
+    )
+    results = run_methods(scenarios, station, config, tuned)
+    gave_up = int(results["no_safe_plan"].sum())
+    note = (
+        f"The planner found no safe plan in {gave_up:,} of {len(scenarios):,} outages; those "
+        f"count with the feeders it left switched {config.simulation.planner.max_wait_min} "
+        "minutes apart."
+        if gave_up
+        else ""
+    )
+    return write_table(summarise(results), settings.results_dir / "methods_test.csv", note=note)
 
 
 def run_sensitivity(settings: Settings) -> Path:
-    """Step 3: the five "when the assumptions change" cases; save results/sensitivity.csv."""
-    raise NotBuiltYet(3, "the sensitivity cases")
+    """Step 3: the six "when the assumptions change" cases; save results/sensitivity.csv."""
+    from regridiq.simulation.evaluate import write_table
+    from regridiq.simulation.tune import load_tuned
+    from regridiq.simulation.tune import run_sensitivity as sensitivity_table
+
+    config, station, temperatures = _simulation_inputs(settings)
+    tuned = load_tuned(settings.artifacts_dir / "tuning.json", config.simulation)
+    table = sensitivity_table(config, station, tuned, temperatures=temperatures)
+    return write_table(table, settings.results_dir / "sensitivity.csv")
+
+
+def _simulation_inputs(settings: Settings) -> tuple[ModelConfig, Station, pd.Series | None]:
+    """The config, the simulated station, and Lahore's hourly temperature if downloaded.
+
+    Without the temperature history, outages get any time of day and a temperature from the
+    range in configs/simulation.yaml.
+    """
+    import pandas as pd
+
+    from regridiq.config import load_config
+    from regridiq.data.precon import load_house_profiles
+    from regridiq.network.station import build_station
+
+    config = load_config(settings.config_dir)
+    profiles = settings.artifacts_dir / "house_profiles.parquet"
+    if not profiles.exists():
+        raise FileNotFoundError(f"{profiles} is missing: run `regridiq data prepare` first")
+    station = build_station(config.network, load_house_profiles(profiles))
+    weather = settings.interim_dir / "lahore_temperature.parquet"
+    temperatures = pd.read_parquet(weather)["temperature_c"] if weather.exists() else None
+    return config, station, temperatures
 
 
 def train_surge_model(settings: Settings) -> Path:

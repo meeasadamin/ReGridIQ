@@ -23,7 +23,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from regridiq.domain import Limits, Record, Transformer
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
-LoadingMode = Literal["normal", "busy"]
+LoadingMode = Literal["normal", "busy", "full"]
 
 
 def _default_root() -> Path:
@@ -102,6 +102,7 @@ class Loading(Record):
     mode: LoadingMode = "normal"
     normal_peak_pu: float = Field(gt=0)
     busy_peak_pu: tuple[float, float]
+    full_peak_pu: float = Field(gt=0)
     local_peak_utilisation: tuple[float, float]
     power_factor: float = Field(gt=0, le=1)
 
@@ -156,7 +157,11 @@ class SensitivityCase(Record):
     surge_scale: float = 1.0
     fade_min: float | None = None
     prediction_error: float | None = None
-    loading: LoadingMode | None = None
+    station_peak_pu: float | None = Field(
+        None,
+        gt=0,
+        description="The station's busiest hour / rating, in place of the configured one",
+    )
 
 
 class SimulationConfig(Record):

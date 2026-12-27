@@ -15,6 +15,7 @@ def test_config_files_load_and_match_the_plan():
     assert config.network.feeders.count == 10
     assert config.network.feeders.local_transformers_per_feeder == 5
     assert config.network.loading.busy_peak_pu == (0.75, 0.88)
+    assert config.network.loading.mode == "full"  # step 3: the busy station had nothing to plan
     assert config.surge.source == "measured"  # step 1, on the May-Sep Lahore outages
     assert config.surge.peak_after_long_outage == (1.22, 1.66)
     assert config.surge.hold_min == 12
@@ -23,7 +24,7 @@ def test_config_files_load_and_match_the_plan():
     assert config.simulation.breach_rate_max == 0.02
     assert config.simulation.fixed_delay_min == 15
     assert config.simulation.planner.safety_margin == 0.5
-    assert len(config.simulation.sensitivity) == 5
+    assert len(config.simulation.sensitivity) == 6
 
 
 def test_priority_feeders_must_exist(tmp_path):

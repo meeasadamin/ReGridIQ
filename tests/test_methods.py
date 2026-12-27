@@ -15,8 +15,6 @@ from regridiq.planner.methods import (
     switching_order,
 )
 
-pytestmark = pytest.mark.pending(step=3)
-
 TABLE = LookupTable(
     outage_edges_h=(2, 4, 6),
     ambient_edges_c=(35, 40, 45),

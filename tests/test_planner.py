@@ -10,8 +10,6 @@ from regridiq.domain import SurgeForecast
 from regridiq.physics.thermal import cold_start
 from regridiq.planner.greedy import plan_restoration
 
-pytestmark = pytest.mark.pending(step=3)
-
 
 def forecasts(feeder_ids, peak=1.8, with_margin=2.2):
     return [
@@ -39,14 +37,19 @@ def test_a_light_load_goes_back_all_at_once(config, make_station, situation):
 
 
 def test_a_heavy_load_is_spread_out_and_stays_inside_both_limits(config, make_station, situation):
-    plan = plan_for(config, make_station(peak_kva=9000), situation)  # all at once: 1.98x rated
+    # At 35 °C. At 45 °C this station has no safe plan: the last feeder's surge, with the
+    # margin, takes the hot spot to about 122 °C whenever it comes back, because the winding
+    # heats within minutes and the oil-flow correction (k21 = 2) takes about 100 to catch up.
+    warm = situation.model_copy(update={"ambient_c": 35.0})
+    plan = plan_for(config, make_station(peak_kva=9000), warm)  # all at once: 1.98x rated
     assert plan.method == "planner"
+    assert plan.safe_plan_found
     times = [s.switch_at_min for s in plan.steps]
+    assert len(times) == len(warm.shed_feeders)
     assert times == sorted(times)
     assert times[-1] > 0
-    if plan.safe_plan_found:
-        assert plan.predicted_peak_hot_spot_c <= config.network.limits.hot_spot_c
-        assert plan.predicted_peak_load_pu <= config.network.limits.load_pu
+    assert plan.predicted_peak_hot_spot_c <= config.network.limits.hot_spot_c
+    assert plan.predicted_peak_load_pu <= config.network.limits.load_pu
 
 
 def test_when_nothing_is_safe_it_says_so(config, make_station, situation):

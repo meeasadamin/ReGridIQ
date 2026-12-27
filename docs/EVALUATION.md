@@ -28,9 +28,10 @@ first), so the comparison is about timing alone.
 
 ## How the methods are compared (step 3)
 
-1. Sample 1,000 outages (seed 101): outage length 1 to 8 hours, 4 to 10 feeders shed, air
-   temperature 25 to 47 °C (or from the Lahore history). Each feeder gets a true surge, and a
-   forecast that is off by the assumed prediction error.
+1. Sample 1,000 outages (seed 101): outage length 1 to 8 hours, 4 to 10 feeders shed, and
+   a real hour from Lahore's May to September history, so the time of day and the air
+   temperature go together (without the history: any time, 25 to 47 °C). Each feeder gets a
+   true surge, and a forecast that is off by the assumed prediction error.
 2. Tune the fixed delay, each lookup-table cell and the planner's safety margin to the
    smallest value that keeps "went over a limit" at 2% or less on these outages.
 3. Sample 1,000 new outages (seed 202) and run every method on them, against the true surge.
@@ -38,6 +39,10 @@ first), so the comparison is about timing alone.
 
 **Checkpoint:** the planner must wait less than the lookup table on average, and go over a
 limit no more often. Otherwise fix the margin before building any screens.
+
+Two rules of the scoring. In the cases below, the forecasts and the tuned settings stay as
+they are; only the truth changes. When the planner finds no safe plan (the engineer must
+decide), it is scored with each feeder it left switched 240 minutes after the one before.
 
 ## When the assumptions change
 
@@ -48,9 +53,11 @@ published, good or bad (`results/sensitivity.csv`).
 2. The surge fades twice as slowly: over 340 minutes instead of the measured 170.
 3. The predictions are much less accurate.
 4. The surge is 40% smaller.
-5. The station is less busy: 65% loaded at its daily peak, not 75 to 88%. Step 1 found that
-   no plan can break a limit there (docs/DATA.md), so this row shows what waiting costs when
-   it buys nothing.
+5. A busy station: 88% loaded at its daily peak (the top of the plan's 75 to 88%), not 100%.
+6. A less busy station: 65% loaded at its daily peak.
+
+Cases 5 and 6 show what waiting costs where it buys nothing: step 3 found that on the busy
+station the measured surge breaks no limit even with every feeder switched on at once.
 
 ## The other checks
 
@@ -72,7 +79,60 @@ project's own contribution.
 
 ## Results
 
-None yet. Every number will be written to `results/` by code in this repository.
+Every number here was written to `results/` by `uv run regridiq simulate tune`, then
+`simulate compare` and `simulate sensitivity`. The station reaches 100% of its rating at its
+daily peak (docs/ASSUMPTIONS.md, item 6). Tuned on 1,000 outages (seed 101), reported on
+1,000 others (seed 202).
+
+### The four methods (`results/methods_test.md`)
+
+| Method (1,000 outages) | Over a limit | Average wait |
+|---|---|---|
+| All at once | 4.9% | 0.0 min |
+| One fixed delay (14 min) | 1.6% | 34.9 min |
+| Lookup table by outage length and temperature | 1.4% | 32.9 min |
+| Planner with a 10% safety margin | 0.3% | 0.5 min |
+
+The checkpoint passed. The planner waits 0.5 minutes on average against the lookup table's
+32.9, and goes over a limit in 0.3% of outages against 1.4%. In about 95% of outages no
+feeder needs to wait: the fixed delay and the lookup table wait in those too.
+
+### When the assumptions change (`results/sensitivity.md`)
+
+The share of outages that went over a limit. The fixed delay and the lookup table wait 34.9
+and 32.9 minutes in every case, because neither their settings nor the outages change.
+
+| Case | All at once | One fixed delay | Lookup table | Planner | Planner's wait |
+|---|---|---|---|---|---|
+| As measured (above) | 4.9% | 1.6% | 1.4% | 0.3% | 0.5 min |
+| 1. Surge 40% bigger | 13.6% | 8.9% | 9.1% | 13.6% | 0.5 min |
+| 2. Surge fades over 340 min, not 170 | 15.0% | 14.7% | 14.3% | 15.0% | 0.5 min |
+| 3. Predictions much less accurate | 4.9% | 1.6% | 1.4% | 1.2% | 0.6 min |
+| 4. Surge 40% smaller | 0.0% | 0.0% | 0.0% | 0.0% | 0.5 min |
+| 5. Station 88% loaded at its peak | 0.0% | 0.0% | 0.0% | 0.0% | 0.0 min |
+| 6. Station 65% loaded at its peak | 0.0% | 0.0% | 0.0% | 0.0% | 0.0 min |
+
+What the rows say:
+
+- **Much less accurate predictions (case 3):** the planner still goes over a limit less
+  often than the lookup table (1.2% against 1.4%), and stays under the 2% target.
+- **A bigger surge (case 1):** the planner is no safer than switching all at once. Its
+  forecast and its 10% margin both expect the measured surge, so it sees no reason to wait.
+  The fixed delay and the lookup table do a little better only because they wait anyway.
+  No method meets the 2% target.
+- **A slower fade (case 2):** waiting tens of minutes barely helps any method. The feeders
+  switched first are still surging when the last ones come on, so spreading the switches
+  over half an hour hardly lowers the peak. Only waits of hours would.
+- **A smaller surge or a less loaded station (cases 4 to 6):** nothing goes over a limit,
+  yet the fixed delay and the lookup table still keep customers waiting 33 to 35 minutes.
+  The planner waits none on the less loaded stations, and 0.5 minutes on the smaller surge,
+  because its forecast still expects the measured size.
+
+So the planner is only as safe as its surge forecast. The 10% margin covers the assumed
+forecast error (15%), not a surge bigger or longer than the one measured in step 1. Step 4
+replaces the assumed error with the error measured on later months and tunes the margin
+again. The fade time (170 minutes, measured in 41 homes) is the assumption most worth
+checking against whole-feeder readings (docs/ASSUMPTIONS.md, question 5).
 
 ### Earlier numbers to reproduce
 
@@ -91,3 +151,9 @@ code here reproduces them.
 The plan also reports: with 15-minute gaps the shared transformer's peak fell from 124 °C to
 109 °C, while the hottest local transformer stayed at 106 °C whatever the gap. That is why
 local transformers are flagged rather than protected by the order.
+
+This project's numbers differ. All at once goes over a limit in 4.9% of outages, not 17.8%,
+and the two simpler methods wait 33 to 35 minutes, not 55 to 58. The tuned fixed delay
+agrees (14 minutes, against 15). The earlier code's station, surge and scoring are not
+known, so the gap is not explained here. Neither the 124 °C and 109 °C peaks nor the
+106 °C local transformer has been checked yet.

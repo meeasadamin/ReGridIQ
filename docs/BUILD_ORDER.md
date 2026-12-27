@@ -119,7 +119,49 @@ Write `surge/shape.py`, `planner/methods.py`, `planner/greedy.py`, the step 3 fu
 than the lookup table and go over a limit no more often. If it doesn't, fix the margin (or
 the planner) first.
 
-Run all five sensitivity cases and publish every row, good or bad.
+Run all six sensitivity cases and publish every row, good or bad.
+
+**Outcome (26 Dec 2026): checkpoint passed, on a station at its rating.** On 1,000 new
+outages (seed 202) the planner waits 0.5 minutes on average, against the lookup table's
+32.9, and goes over a limit in 0.3% of outages, against 1.4% (`results/methods_test.md`).
+Only about 5% of outages need any wait: the simpler methods wait the same in all of them,
+while the planner waits only when its forecast says the next feeder would break a limit.
+
+What changed on the way:
+
+- **The station.** On the busy station (79% at its peak) switching every feeder on at once
+  never broke a limit: 0 of 1,000 outages, hottest hot spot 103.5 °C, highest load 1.20
+  times. The comparison would have been four ties at 0 minutes. All at once starts to
+  break limits at a 95% peak (0.8% of outages) and reaches 5.6% at 100%. So we model a
+  station at 100% of its rating (docs/ASSUMPTIONS.md, item 6); 88% and 65% are sensitivity
+  cases.
+- **The temperatures.** Each outage takes a real hour from Lahore's May to September
+  history, so its time of day and temperature go together. The station is busiest at
+  midnight, when Lahore averages 28 °C.
+- **The hot spot overshoots.** After a jump in load the winding heats within minutes, while
+  the oil-flow correction (k21 = 2) takes about 100 minutes to catch up. So a surge the load
+  limit allows can still break the hot-spot limit. A planner test expected a safe plan at
+  45 °C where none exists; it now runs at 35 °C.
+
+Tuned on 1,000 outages (seed 101), in `artifacts/tuning.json`: a fixed delay of 14 minutes
+(the plan's was 15) and a margin of 10% (the plan's was 50%, with the forecast error still
+assumed at 15%). The lookup table waits 13 to 16 minutes under 35 °C and none from 35 to
+45 °C: the hot hours are afternoons, when the station is less loaded, so the temperature
+stands in for the time of day. Lahore never reached 45 °C, so that column keeps the fixed
+delay.
+
+Decided: a plan that stops at "no safe plan" is scored with each feeder it left switched
+240 minutes after the one before (the planner found a safe plan in all 1,000 test outages).
+The planner tries "switch now" first and only then every minute up to 240 minutes, in one
+batch: 3 to 7 times faster, with the same plans.
+
+Sensitivity (`results/sensitivity.md`, docs/EVALUATION.md). With much less accurate
+predictions the planner still beats the lookup table (1.2% against 1.4%). With a surge 40%
+bigger than measured it is no safer than all at once (13.6%): its forecast and margin
+expect the measured surge. With a fade twice as slow, no method's waits help (14 to 15%).
+On a smaller surge or a less loaded station nothing breaks a limit, and the simpler methods
+still wait 33 to 35 minutes. The planner is only as safe as its forecast, which step 4
+measures.
 
 ## Step 4. Surge prediction with LightGBM
 

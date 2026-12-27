@@ -9,12 +9,20 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
+import numpy as np
 import pandas as pd
 
 from regridiq.config import SimulationConfig, SurgeConfig
-from regridiq.domain import Situation, Station
-from regridiq.steps import NotBuiltYet
+from regridiq.data.precon import HOT_MONTHS
+from regridiq.domain import PAKISTAN_TIME, Situation, Station, SurgeForecast
+from regridiq.surge.shape import add_margin, expected_peak
+
+# Without the Lahore history: any minute from May to September, the season the simulator
+# models (the homes' daily profiles are from those months).
+SEASON_START = datetime(2026, 5, 1, tzinfo=PAKISTAN_TIME)
+SEASON_MINUTES = 153 * 24 * 60
 
 
 @dataclass(frozen=True)
@@ -39,4 +47,63 @@ def sample_scenarios(
     configs/simulation.yaml (temperature and time of day from the Lahore history when given).
     Each feeder's true peak varies around surge.expected_peak within peak_after_long_outage.
     """
-    raise NotBuiltYet(3, "sampling simulated outages")
+    rng = np.random.default_rng(seed)
+    feeder_ids = [feeder.id for feeder in station.feeders]
+    # peak_after_long_outage [1.22, 1.66] is 0.5 to 1.5 times the typical excess of 0.44, so
+    # each feeder's excess is the typical one times a factor between those two.
+    low, high = surge.peak_after_long_outage
+    typical = (low + high) / 2 - 1
+    spread = ((low - 1) / typical, (high - 1) / typical)
+    hot_hours = None
+    if temperatures is not None:
+        hot_hours = temperatures[temperatures.index.month.isin(HOT_MONTHS)]
+
+    scenarios = []
+    for _ in range(n):
+        outage_min = round(rng.uniform(*simulation.outage_h) * 60)
+        count = min(
+            int(rng.integers(simulation.shed_feeders[0], simulation.shed_feeders[1] + 1)),
+            len(feeder_ids),
+        )
+        shed = tuple(sorted(int(f) for f in rng.choice(feeder_ids, size=count, replace=False)))
+        if hot_hours is None:
+            restore_at = SEASON_START + timedelta(minutes=int(rng.integers(SEASON_MINUTES)))
+            ambient_c = float(rng.uniform(*simulation.ambient_c))
+        else:  # a real hour: hot afternoons and cooler nights, as they came
+            hour = int(rng.integers(len(hot_hours)))
+            restore_at = hot_hours.index[hour].to_pydatetime() + timedelta(
+                minutes=int(rng.integers(60))
+            )
+            ambient_c = float(hot_hours.iloc[hour])
+        situation = Situation(
+            restore_at=restore_at, outage_min=outage_min, ambient_c=ambient_c, shed_feeders=shed
+        )
+        excess = (expected_peak(outage_min, ambient_c, surge) - 1) * rng.uniform(
+            *spread, size=count
+        )
+        error = 1 + simulation.prediction_error * rng.standard_normal(count)
+        predicted = np.maximum(excess * error, 0.0)  # a forecast never goes below normal load
+        scenarios.append(
+            Scenario(
+                situation=situation,
+                true_peaks={f: 1 + float(e) for f, e in zip(shed, excess, strict=True)},
+                predicted_peaks={f: 1 + float(e) for f, e in zip(shed, predicted, strict=True)},
+            )
+        )
+    return scenarios
+
+
+def forecasts(scenario: Scenario, surge: SurgeConfig, *, margin: float) -> list[SurgeForecast]:
+    """What the planner sees in this scenario: each feeder's predicted peak plus the margin,
+    and the measured hold and fade.
+    """
+    return [
+        SurgeForecast(
+            feeder_id=feeder_id,
+            peak=peak,
+            peak_with_margin=add_margin(peak, margin),
+            hold_min=surge.hold_min,
+            fade_min=surge.fade_min,
+        )
+        for feeder_id, peak in scenario.predicted_peaks.items()
+    ]

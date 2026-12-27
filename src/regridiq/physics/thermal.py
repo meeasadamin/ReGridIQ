@@ -37,6 +37,7 @@ import numpy.typing as npt
 from regridiq.domain import Transformer
 
 FloatArray = npt.NDArray[np.float64]
+BoolArray = npt.NDArray[np.bool_]
 
 
 @dataclass(frozen=True)

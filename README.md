@@ -10,10 +10,11 @@ limits: a 120 °C winding hot-spot and 1.5 times its rated load.
 
 ReGridIQ only advises. It never controls real equipment.
 
-> **Status: under construction.** Steps 1 and 2 of the seven build steps listed below are
-> done: the surge after load shedding, measured on real Lahore homes, and the transformer
-> temperature model, which matches the reference library. Every number this project reports
-> comes from the code and data in this repository.
+> **Status: under construction.** Steps 1 to 3 of the seven build steps listed below are
+> done: the surge after load shedding, measured on real Lahore homes; the transformer
+> temperature model, which matches the reference library; and the planner, compared with
+> three simpler methods on 1,000 simulated outages. Every number this project reports comes
+> from the code and data in this repository.
 
 ## First result: the surge after load shedding
 
@@ -22,9 +23,34 @@ ReGridIQ only advises. It never controls real equipment.
 In 41 Lahore homes, load climbs for about 5 minutes after supply returns, peaks, then fades
 slowly: the fitted shape takes about 3 hours to get back to normal. After outages over 2 hours
 from May to September it peaks at about 1.4 to 1.6 times normal load, and at about 1.9 from
-October to April. That is smaller than the project plan assumed (1.4 to 2.2 times), so the
-simulator models busy stations (75 to 88% loaded), where the surge can still push the
-transformer past its limits. How it was measured: [docs/DATA.md](docs/DATA.md).
+October to April. That is smaller than the project plan assumed (1.4 to 2.2 times). How it
+was measured: [docs/DATA.md](docs/DATA.md).
+
+## Second result: the planner against three simpler methods
+
+On 1,000 simulated outages, at a station whose transformer reaches its rating at the daily
+peak, with real Lahore temperatures:
+
+| Method | Went over a limit | Average customer wait |
+|---|---|---|
+| All at once | 4.9% | 0.0 min |
+| One fixed delay (14 min, tuned) | 1.6% | 34.9 min |
+| Lookup table by outage length and temperature (tuned) | 1.4% | 32.9 min |
+| Planner with a 10% safety margin (tuned) | 0.3% | 0.5 min |
+
+Only about 5% of outages need any wait. The simpler methods wait the same in all of them;
+the planner waits only when its forecast says the next feeder would break a limit. Each
+method was tuned on 1,000 other outages to the smallest wait (or margin) that kept "went
+over a limit" at 2% or less.
+
+The surge is too small to matter at a less loaded station: at 79% of its rating at the
+peak, switching every feeder on at once broke no limit in 1,000 outages. ReGridIQ is for
+the most loaded stations.
+
+The planner is only as safe as its surge forecast. If the real surge is 40% bigger than
+measured, it goes over a limit as often as switching all at once (13.6% of outages), and if
+the surge fades twice as slowly, no method's waits help. How the methods were compared, and
+every case: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Why it matters
 
@@ -53,6 +79,8 @@ ReGridIQ flags the risky ones for a check instead.
 ## Limits
 
 - Results come from simulation, not a real grid station.
+- The station's loading is assumed: its transformer reaches its rating at the daily peak. At less
+  loaded stations the measured surge breaks no limit, so there is nothing to plan.
 - Voltage drop, protection relays and the first split-second current rush are not modelled.
 - The homes are from Lahore and may not match other areas.
 - The home readings are from 2018–19. Rooftop solar has spread since, which may change the surge.

@@ -83,6 +83,6 @@ def test_physics_check_says_pass():
 
 
 def test_unbuilt_steps_say_which_step_they_need():
-    result = runner.invoke(app, ["simulate", "compare"])
+    result = runner.invoke(app, ["surge", "train"])
     assert isinstance(result.exception, NotBuiltYet)
-    assert result.exception.step == 3
+    assert result.exception.step == 4

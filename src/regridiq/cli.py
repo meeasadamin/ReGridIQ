@@ -8,6 +8,7 @@ from __future__ import annotations
 import platform
 import subprocess
 import sys
+from itertools import pairwise
 from typing import Annotated
 
 import typer
@@ -212,19 +213,46 @@ def physics_check() -> None:
 @simulate_app.command("tune")
 def simulate_tune() -> None:
     """Tune the fixed delay, lookup table and safety margin on 1,000 outages."""
-    console.print(f"wrote {pipelines.tune_methods(get_settings())}")
+    from regridiq.simulation.tune import load_tuned
+
+    with console.status("Tuning on 1,000 outages (a few minutes)"):
+        path = pipelines.tune_methods(get_settings())
+    tuned = load_tuned(path, get_config().simulation)
+    console.print(f"Fixed delay: {tuned.fixed_delay_min:g} min between feeders")
+    console.print(f"Planner's safety margin: {tuned.safety_margin:.0%}")
+    table = Table("Outage length", *_cells(tuned.lookup.ambient_edges_c, "°C"))
+    for label, row in zip(
+        _cells(tuned.lookup.outage_edges_h, "h"), tuned.lookup.waits_min, strict=True
+    ):
+        table.add_row(label, *(f"{wait:g} min" for wait in row))
+    console.print("Lookup table: the wait between feeders")
+    console.print(table)
+    console.print(f"wrote {path}")
 
 
 @simulate_app.command("compare")
 def simulate_compare() -> None:
     """Compare the four methods on 1,000 new outages."""
-    console.print(f"wrote {pipelines.compare_methods(get_settings())}")
+    with console.status("Running every method on 1,000 new outages (a few minutes)"):
+        path = pipelines.compare_methods(get_settings())
+    console.print(path.with_suffix(".md").read_text(encoding="utf-8"))
+    console.print(f"wrote {path}")
 
 
 @simulate_app.command("sensitivity")
 def simulate_sensitivity() -> None:
-    """Run the five "when the assumptions change" cases."""
-    console.print(f"wrote {pipelines.run_sensitivity(get_settings())}")
+    """Run the six "when the assumptions change" cases."""
+    with console.status("Six cases, 1,000 outages each (several minutes)"):
+        path = pipelines.run_sensitivity(get_settings())
+    console.print(path.with_suffix(".md").read_text(encoding="utf-8"))
+    console.print(f"wrote {path}")
+
+
+def _cells(edges: tuple[float, ...], unit: str) -> list[str]:
+    """Labels for the cells between edges: under 2 h, 2-4 h, 4 h and over."""
+    labels = [f"under {edges[0]:g} {unit}"]
+    labels += [f"{low:g}-{high:g} {unit}" for low, high in pairwise(edges)]
+    return [*labels, f"{edges[-1]:g} {unit} and over"]
 
 
 @app.command()

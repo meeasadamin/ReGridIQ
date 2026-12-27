@@ -49,6 +49,12 @@ def test_a_normal_station_peaks_at_its_configured_share_of_the_rating(config, ho
     assert station_peak_pu(station) == pytest.approx(config.network.loading.normal_peak_pu)
 
 
+def test_a_full_station_peaks_at_its_rating(config, house_profiles):
+    station = build_station(config.network, house_profiles, mode="full")
+    assert station_peak_pu(station) == pytest.approx(config.network.loading.full_peak_pu)
+    assert config.network.loading.full_peak_pu == 1.0
+
+
 def test_a_busy_station_peaks_inside_the_busy_range(config, house_profiles):
     station = build_station(config.network, house_profiles, mode="busy")
     low, high = config.network.loading.busy_peak_pu
@@ -85,7 +91,6 @@ def test_normal_load_moves_smoothly_between_hours(make_station):
     assert 1000 * ramp[10] - 1e-9 <= load[30] <= 1000 * ramp[11] + 1e-9
 
 
-@pytest.mark.pending(step=3)
 def test_a_longer_outage_leaves_the_transformer_cooler(make_station, situation):
     station = make_station()
     short = state_at_restore(station, situation.model_copy(update={"outage_min": 60}), warmup_h=24)
@@ -94,7 +99,6 @@ def test_a_longer_outage_leaves_the_transformer_cooler(make_station, situation):
     assert long.hot_spot_c < short.hot_spot_c
 
 
-@pytest.mark.pending(step=3)
 def test_a_big_surge_flags_the_local_transformers_and_a_small_one_does_not(make_station, situation):
     station = make_station()  # each local transformer runs at 80% of its rating normally
 

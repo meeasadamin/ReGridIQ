@@ -2,10 +2,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from regridiq import services
 from regridiq.api.main import app
 from regridiq.config import get_settings
 from regridiq.db.repository import save_plan
 from regridiq.db.session import default_engine
+from regridiq.domain import METHODS
+from regridiq.steps import NotBuiltYet
 
 SITUATION = {"outage_hours": 6, "ambient_c": 45, "hour_of_day": 20}
 DECISION = {"action": "approve", "engineer": "Duty engineer"}
@@ -35,10 +38,20 @@ def test_health(client):
     assert response.json()["status"] == "ok"
 
 
-def test_unbuilt_parts_answer_501_with_their_step(client):
+def test_unbuilt_parts_answer_501_with_their_step(client, monkeypatch):
+    def unbuilt(_situation):
+        raise NotBuiltYet(5, "the explanations")
+
+    monkeypatch.setattr(services, "compare_plans", unbuilt)
     response = client.post("/plans/compare", json=SITUATION)
     assert response.status_code == 501
-    assert response.json()["step"] in range(1, 8)
+    assert response.json()["step"] == 5
+
+
+def test_compare_plans_the_situation_with_all_four_methods(client):
+    response = client.post("/plans/compare", json=SITUATION)
+    assert response.status_code == 200
+    assert [plan["method"] for plan in response.json()] == list(METHODS)
 
 
 def test_a_situation_with_unknown_feeders_is_refused(client):

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import numpy as np
 import pandas as pd
@@ -22,8 +22,7 @@ from regridiq.domain import (
     Station,
     SurgeForecast,
 )
-from regridiq.physics.thermal import FloatArray, ThermalState
-from regridiq.steps import NotBuiltYet
+from regridiq.physics.thermal import FloatArray, ThermalState, simulate, steady_state
 
 # Feeders sit this far from map_center on the map, in degrees (about 2 to 6 km). Illustrative.
 MAP_DISTANCE_DEG = (0.02, 0.06)
@@ -48,7 +47,8 @@ def build_station(
     2. peak_kva is that day's highest hour divided by the power factor; hourly_profile is
        the day as a share of that peak.
     3. Scale all feeders by one factor so the station's highest hour is normal_peak_pu (mode
-       "normal") or a value drawn from busy_peak_pu (mode "busy") of the transformer rating.
+       "normal"), a value drawn from busy_peak_pu (mode "busy") or full_peak_pu (mode
+       "full") of the transformer rating.
     4. Give each feeder local_transformers_per_feeder local transformers whose normal peak
        is a share of their rating drawn from local_peak_utilisation.
     5. Place the feeders evenly around map_center for the map (illustrative only).
@@ -74,8 +74,10 @@ def build_station(
     # 3. One factor for all feeders, so the station's busiest hour hits the target.
     if mode == "normal":
         target_pu = loading.normal_peak_pu
-    else:
+    elif mode == "busy":
         target_pu = float(rng.uniform(*loading.busy_peak_pu))
+    else:
+        target_pu = loading.full_peak_pu
     days_kva = days_kw / loading.power_factor
     days_kva *= target_pu * config.grid_transformer.rated_kva / days_kva.sum(axis=0).max()
 
@@ -153,9 +155,19 @@ def state_at_restore(station: Station, situation: Situation, *, warmup_h: float)
     """The shared transformer's temperatures at the moment supply can come back.
 
     Simulate the warmup_h hours before: normal load from every feeder until the outage
-    began, then only the feeders that were not shed.
+    began, then only the feeders that were not shed. The air stays at today's temperature
+    the whole time (a simplification: the situation gives only the temperature now). The
+    simulation starts settled at its first minute's load, so 24 hours is plenty to forget it.
     """
-    raise NotBuiltYet(3, "the transformer's temperature when supply comes back")
+    minutes = max(round(warmup_h * 60), 1)
+    start = situation.restore_at - timedelta(minutes=minutes)
+    load_kva = normal_load_kva(station, start, minutes)
+    shed = np.isin([f.id for f in station.feeders], situation.shed_feeders)
+    in_outage = np.arange(minutes) >= minutes - situation.outage_min
+    load_kva[np.ix_(shed, in_outage)] = 0.0
+    load_pu = load_kva.sum(axis=0) / station.transformer.rated_kva
+    settled = steady_state(load_pu[0], situation.ambient_c, station.transformer)
+    return simulate(load_pu, situation.ambient_c, station.transformer, start=settled).end
 
 
 def local_transformers_to_check(
@@ -164,6 +176,16 @@ def local_transformers_to_check(
     """Local transformers on this feeder that the surge could push past a limit.
 
     Feeder order cannot protect them (each feels only its own homes), so the plan flags
-    them for the engineer to check instead.
+    them for the engineer to check instead. The check is on load: each one's normal share of
+    its rating at this time of day, times the peak the planner plans for, against the load
+    limit. A local transformer's temperature is not simulated here.
     """
-    raise NotBuiltYet(3, "flagging risky local transformers")
+    feeder = station.feeder(forecast.feeder_id)
+    share_now = (
+        normal_load_kva(station, situation.restore_at, 1, [feeder.id])[0, 0] / feeder.peak_kva
+    )
+    return tuple(
+        local.id
+        for local in feeder.local_transformers
+        if local.peak_utilisation * share_now * forecast.peak_with_margin > station.limits.load_pu
+    )

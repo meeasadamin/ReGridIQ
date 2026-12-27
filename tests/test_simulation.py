@@ -1,8 +1,14 @@
 """Simulated outages, playing plans against the true surge, and the results table (step 3)."""
 
+import shutil
+from pathlib import Path
+
 import pandas as pd
 import pytest
+import yaml
 
+from regridiq import pipelines
+from regridiq.config import Settings, load_config
 from regridiq.planner.methods import all_at_once
 from regridiq.simulation.evaluate import (
     RESULT_COLUMNS,
@@ -13,8 +19,6 @@ from regridiq.simulation.evaluate import (
 )
 from regridiq.simulation.scenarios import Scenario, sample_scenarios
 from regridiq.simulation.tune import load_tuned, save_tuned
-
-pytestmark = pytest.mark.pending(step=3)
 
 
 def scenarios(config, station, n=20, seed=1):
@@ -118,3 +122,33 @@ def test_tuned_settings_survive_a_round_trip(config, tmp_path):
     tuned = load_tuned(tmp_path / "missing.json", config.simulation)
     path = save_tuned(tuned, tmp_path / "tuning.json")
     assert load_tuned(path, config.simulation) == tuned
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_three_commands_write_their_tables(tmp_path):
+    """tune, compare and sensitivity on 3 outages per set, without the weather history."""
+    shutil.copytree(ROOT / "configs", tmp_path / "configs")
+    shutil.copytree(ROOT / "artifacts", tmp_path / "artifacts")
+    simulation_yaml = tmp_path / "configs" / "simulation.yaml"
+    simulation = yaml.safe_load(simulation_yaml.read_text(encoding="utf-8"))
+    simulation["outages_per_set"] = 3
+    simulation_yaml.write_text(yaml.safe_dump(simulation), encoding="utf-8")
+    settings = Settings(root_dir=tmp_path)
+
+    tuning = pipelines.tune_methods(settings)
+    assert tuning == tmp_path / "artifacts" / "tuning.json"
+    tuned = load_tuned(tuning, load_config(settings.config_dir).simulation)
+    assert tuned.safety_margin >= 0
+
+    table = pd.read_csv(pipelines.compare_methods(settings))
+    assert list(table.columns) == list(SUMMARY_COLUMNS)
+    assert list(table["method"]) == ["all_at_once", "fixed_delay", "lookup_table", "planner"]
+    assert set(table["outages"]) == {3}
+    assert (tmp_path / "results" / "methods_test.md").exists()
+
+    cases = pd.read_csv(pipelines.run_sensitivity(settings))
+    assert list(cases.columns) == ["case", *SUMMARY_COLUMNS]
+    assert cases["case"].nunique() == len(simulation["sensitivity"])
+    assert (tmp_path / "results" / "sensitivity.md").exists()
