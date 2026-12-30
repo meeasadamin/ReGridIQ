@@ -8,6 +8,8 @@ from __future__ import annotations
 import platform
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from itertools import pairwise
 from typing import Annotated
 
@@ -330,15 +332,47 @@ def agent_ask(
     """Ask the AI agent one question."""
     from regridiq.agent.graph import ask
 
-    reply = ask(question)
-    console.print(reply.text)
+    with _reaching_claude():
+        reply = ask(question)
+    console.print(escape(reply.text))
     console.print(f"[dim]tools used: {', '.join(reply.tools_called) or 'none'}[/dim]")
 
 
 @agent_app.command("eval")
 def agent_eval() -> None:
-    """Run the 40 test questions (target: right tool in 36 or more, no invented numbers)."""
-    console.print(f"wrote {pipelines.evaluate_agent(get_settings())}")
+    """Run the 40 test questions (target: right tool in 36 or more, no invented numbers).
+
+    Every question calls Claude, so a run costs money. With REGRIDIQ_LLM_BASE_URL set to a
+    local model server, it is free but slow.
+    """
+    with _reaching_claude():
+        console.print(f"wrote {pipelines.evaluate_agent(get_settings())}")
+
+
+@contextmanager
+def _reaching_claude() -> Iterator[None]:
+    """Turn "no credentials" or "no network" into a message saying what to do."""
+    import anthropic
+
+    from regridiq.agent.graph import CLAUDE_SIGN_IN
+
+    try:
+        yield
+    except anthropic.AnthropicError as error:
+        server = get_settings().llm_base_url
+        if server:
+            console.print(
+                f"[red]Could not reach the model server at {escape(server)}:[/red] "
+                f"{escape(str(error))}"
+            )
+            console.print(
+                "Start it first (for Ollama: `ollama serve`), or leave REGRIDIQ_LLM_BASE_URL "
+                "empty to use Claude."
+            )
+        else:
+            console.print(f"[red]Could not reach Claude:[/red] {escape(str(error))}")
+            console.print(CLAUDE_SIGN_IN)
+        raise typer.Exit(code=1) from None
 
 
 # --- Serving ---------------------------------------------------------------------------

@@ -1,7 +1,12 @@
 """Plain-English reasons built from the plan's own numbers (build step 5)."""
 
 from regridiq.domain import PlanStep, StepReason
-from regridiq.planner.explain import describe_plan, describe_step
+from regridiq.planner.explain import (
+    describe_plan,
+    describe_reason,
+    describe_step,
+    describe_timing,
+)
 
 REASON = StepReason(
     waited_min=5,
@@ -59,3 +64,35 @@ def test_a_peak_right_at_the_limit_says_so(make_station):
     )
     assert "at the limit" in text
     assert "0 °C under" not in text
+
+
+def test_the_reason_alone_leaves_out_the_feeder_and_the_minute(make_station):
+    """For the plan table, whose other columns already say which feeder and when."""
+    step = PlanStep(order=2, feeder_id=3, switch_at_min=12, reason=REASON)
+    reason = describe_reason(step)
+    assert reason == (
+        "Waited 5 min for the hot spot to cool; predicted peak 114 °C, 6 °C under the limit, "
+        "and 1.31 times rated load."
+    )
+    assert describe_step(step, make_station()).endswith(reason[0].lower() + reason[1:])
+
+
+def test_a_step_of_a_simpler_method_has_no_reason_alone_either():
+    assert describe_reason(PlanStep(order=1, feeder_id=4, switch_at_min=30)) == ""
+
+
+def test_the_timing_alone_says_how_long_the_step_waited_and_for_what():
+    """For the plan table's "Why then" column; the peaks get columns of their own."""
+    step = PlanStep(order=2, feeder_id=3, switch_at_min=12, reason=REASON)
+    assert describe_timing(step) == "Waited 5 min for the hot spot to cool"
+    assert describe_reason(step).startswith(describe_timing(step) + ";")
+
+
+def test_a_step_that_did_not_wait_was_safe_straight_away():
+    reason = REASON.model_copy(update={"waited_min": 0, "held_back_by": "nothing"})
+    step = PlanStep(order=1, feeder_id=2, switch_at_min=0, reason=reason)
+    assert describe_timing(step) == "Safe straight away"
+
+
+def test_a_step_of_a_simpler_method_has_no_timing_to_explain():
+    assert describe_timing(PlanStep(order=1, feeder_id=4, switch_at_min=30)) == ""

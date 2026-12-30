@@ -21,20 +21,40 @@ def describe_step(step: PlanStep, station: Station) -> str:
     if step.feeder_id in customers:
         who += f" ({customers[step.feeder_id]:,} customers)"
     text = f"{who} at minute {step.switch_at_min:g}"
-    reason = step.reason
-    if reason is None:  # the simpler methods follow a timetable and give no numbers
+    reason = describe_reason(step)
+    if not reason:  # the simpler methods follow a timetable and give no numbers
         return text + "."
+    return f"{text}: {reason[0].lower()}{reason[1:]}"
+
+
+def describe_timing(step: PlanStep) -> str:
+    """Why the step came when it did, in a few words: "Waited 5 min for the hot spot to
+    cool", or "Safe straight away". Empty for a step of the simpler methods, which follow a
+    timetable."""
+    reason = step.reason
+    if reason is None:
+        return ""
     if reason.held_back_by == "nothing":  # the planner only waits when a limit holds it back
-        why = "safe straight away"
-    else:
-        why = f"waited {reason.waited_min:g} min for {HELD_BACK_BY[reason.held_back_by]}"
+        return "Safe straight away"
+    return f"Waited {reason.waited_min:g} min for {HELD_BACK_BY[reason.held_back_by]}"
+
+
+def describe_reason(step: PlanStep) -> str:
+    """describe_timing and the predicted peaks, without naming the feeder or the minute:
+    "Waited 5 min for the hot spot to cool; predicted peak 114 °C, ...". Empty for a step of
+    the simpler methods, which follow a timetable and give no numbers.
+    """
+    reason = step.reason
+    if reason is None:
+        return ""
+    why = describe_timing(step)
     headroom = (
         f"{reason.hot_spot_headroom_c:.0f} °C under the limit"
         if round(reason.hot_spot_headroom_c) > 0
         else "at the limit"
     )
-    text += (
-        f": {why}; predicted peak {reason.predicted_peak_hot_spot_c:.0f} °C, {headroom}, "
+    text = (
+        f"{why}; predicted peak {reason.predicted_peak_hot_spot_c:.0f} °C, {headroom}, "
         f"and {reason.predicted_peak_load_pu:.2f} times rated load."
     )
     if step.local_transformers_to_check:

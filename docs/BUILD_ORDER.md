@@ -265,9 +265,37 @@ docs/DESIGN.md, under "The agent".
 To call Claude from your own machine, sign in once with `ant auth login`, or put
 `ANTHROPIC_API_KEY` in `.env`.
 
-**Tests:** the step 6 tests in `tests/test_agent.py`.
+**Tests:** `tests/test_agent.py` (tools and the invented-number check),
+`tests/test_agent_graph.py` (the loop, with a stand-in for Claude) and
+`tests/test_agent_eval.py` (scoring the 40 questions).
 
 **Backup plan:** if the agent runs late, drop it. Steps 1 to 5 stand on their own.
+
+**Outcome (28 Dec 2026): built and tested with a stand-in for Claude; the 40 questions
+have not been run against Claude yet.**
+
+- **Tools** (`agent/tools.py`): the four tools run through `services.py`, so the agent
+  quotes what the app shows (a test checks `compare_plans` against the Compare page). Every
+  result repeats the situation and the limits, and gives ready-made the numbers an answer
+  is likely to need: clock times ("21:52 (9:52 pm)"), the surge as a percentage over
+  normal, and each method's wait and peaks minus the planner's. The prompt tells the agent
+  to quote numbers, never to work them out.
+- **The loop** (`agent/graph.py`): call_model, run_tools, call_model, as designed. A bad
+  tool call goes back to Claude as an error it can fix; after 8 rounds of tools the agent
+  stops; a refusal or a cut-short answer is reported as one. Tokens are added up per
+  question. With no API key and no `ant auth login`, it says so before any request.
+- **Invented numbers** (`agent/grounding.py`): every number in an answer must round from a
+  tool result, the question or the fixed limits. "12 minutes" from 11.6 passes, "131 °C"
+  from 114.2 does not, and "10%" matches a margin of 0.1. Urdu digits are read as digits.
+- **The test** (`agent/evaluate.py`): a question counts if the expected tool was called
+  with the situation the question gives (all feeders may be sent as an empty list or as
+  all ten). `results/agent_eval.md` keeps the score, what failed and every answer.
+- **Ask page**: keeps the conversation, and warns when an answer has a number no tool
+  gave.
+
+Left: sign in to Claude, run `uv run regridiq agent eval` (every question calls Claude, so
+a run costs a few dollars), and tune the prompt until 36 or more pass with no invented
+numbers.
 
 ## Step 7. Tests, README, video and engineer review
 

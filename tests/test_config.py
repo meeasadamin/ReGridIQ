@@ -64,3 +64,21 @@ def test_settings_come_from_the_environment(monkeypatch):
 def test_the_agent_defaults_to_claude_opus_5_5(monkeypatch):
     monkeypatch.delenv("REGRIDIQ_LLM_MODEL", raising=False)
     assert Settings(_env_file=None).llm_model == "claude-opus-5-5"
+
+
+def test_a_local_model_server_can_stand_in_for_claude(monkeypatch):
+    assert Settings(_env_file=None).llm_base_url == ""  # empty: Claude's own API
+    monkeypatch.setenv("REGRIDIQ_LLM_BASE_URL", "http://localhost:11434")
+    monkeypatch.setenv("REGRIDIQ_LLM_MODEL", "qwen3:8b")
+    settings = Settings(_env_file=None)
+    assert (settings.llm_base_url, settings.llm_model) == ("http://localhost:11434", "qwen3:8b")
+
+
+def test_the_claude_key_can_come_from_the_env_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("ANTHROPIC_API_KEY=sk-test\n")
+    key = Settings(_env_file=env_file).anthropic_api_key
+    assert key is not None
+    assert key.get_secret_value() == "sk-test"
+    assert "sk-test" not in repr(Settings(_env_file=env_file))  # never printed in logs

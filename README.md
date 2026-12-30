@@ -16,6 +16,8 @@ ReGridIQ only advises. It never controls real equipment.
 > simpler methods on 1,000 simulated outages; and a LightGBM surge forecast, tested on later
 > months. Step 5, the app, is built and not yet deployed: the plan with its reasons, a
 > diagram of the station, approve / change / reject, and a minute-by-minute "what if?".
+> Step 6, the AI agent, is built and tested against a stand-in for Claude; its
+> 40-question test against Claude has not been run yet.
 > Every number this project reports comes from the code and data in this repository.
 
 ## First result: the surge after load shedding

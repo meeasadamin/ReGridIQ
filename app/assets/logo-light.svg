@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="32" viewBox="0 0 136 32" role="img" aria-label="ReGridIQ">
+  <rect x="0" y="2" width="28" height="28" rx="7" fill="#1D4ED8"/>
+  <path d="M16.2 6.5 8.6 17.6h5.6l-1.6 8 7.8-11.3h-5.6z" fill="#FFFFFF"/>
+  <text x="37" y="23" fill="#101828" font-family="IBM Plex Sans, Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="-0.2">ReGrid<tspan fill="#1D4ED8">IQ</tspan></text>
+</svg>

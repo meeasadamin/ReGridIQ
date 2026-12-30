@@ -1,14 +1,16 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import anthropic
 import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
 from regridiq import pipelines
+from regridiq.agent import graph
 from regridiq.cli import app
 from regridiq.config import get_settings
 from regridiq.data.surge import SurgeShape
-from regridiq.steps import NotBuiltYet
 from regridiq.surge.predict import Lead
 
 runner = CliRunner()
@@ -83,10 +85,50 @@ def test_physics_check_says_pass():
     assert "pass" in result.output
 
 
-def test_unbuilt_steps_say_which_step_they_need():
-    result = runner.invoke(app, ["agent", "ask", "Which feeder first?"])
-    assert isinstance(result.exception, NotBuiltYet)
-    assert result.exception.step == 6
+class OneAnswer:
+    """Stands in for anthropic.Anthropic(): every request gets the same text answer."""
+
+    def __init__(self, words: str) -> None:
+        response = SimpleNamespace(
+            content=[SimpleNamespace(type="text", text=words)],
+            stop_reason="end_turn",
+            stop_details=None,
+        )
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=lambda **_: response))
+
+
+def test_agent_ask_prints_the_answer_and_the_tools(monkeypatch):
+    monkeypatch.setattr(graph, "default_client", lambda: OneAnswer("Which temperature?"))
+    result = runner.invoke(app, ["agent", "ask", "Plan it"])
+    assert result.exit_code == 0, result.output
+    assert "Which temperature?" in result.output
+    assert "tools used: none" in result.output
+
+
+def test_agent_ask_says_how_to_sign_in_when_claude_cannot_be_reached(monkeypatch):
+    def no_credentials() -> None:
+        raise anthropic.AnthropicError("Could not resolve authentication method.")
+
+    monkeypatch.setattr(graph, "default_client", no_credentials)
+    result = runner.invoke(app, ["agent", "ask", "Plan it"])
+    assert result.exit_code == 1
+    assert "ant auth login" in result.output
+
+
+def test_agent_ask_names_the_local_model_server_when_it_cannot_be_reached(monkeypatch):
+    def server_down() -> None:
+        raise anthropic.AnthropicError("Connection error.")
+
+    monkeypatch.setenv("REGRIDIQ_LLM_BASE_URL", "http://localhost:11434")
+    monkeypatch.setattr(graph, "default_client", server_down)
+    get_settings.cache_clear()
+    try:
+        result = runner.invoke(app, ["agent", "ask", "Plan it"])
+    finally:
+        get_settings.cache_clear()
+    assert result.exit_code == 1
+    assert "http://localhost:11434" in result.output
+    assert "ant auth login" not in result.output  # no Claude sign-in is involved
 
 
 def test_surge_train_prints_both_errors_and_the_comparison(monkeypatch):

@@ -26,6 +26,17 @@ def test_an_outage_has_a_length():
         Situation(restore_at=WHEN, outage_min=0, ambient_c=40, shed_feeders=(1,))
 
 
+def test_a_switch_time_reads_as_a_clock_time(situation):
+    """Supply can come back at 20:00 in the situation fixture."""
+    assert situation.clock(0) == "20:00"
+    assert situation.clock(112) == "21:52"
+    assert situation.clock(111.6) == "21:52"
+
+
+def test_a_switch_after_midnight_says_it_is_the_next_day(situation):
+    assert situation.clock(386) == "02:26 next day"
+
+
 def test_records_cannot_be_changed_once_made(situation):
     with pytest.raises(ValidationError, match="frozen"):
         situation.ambient_c = 50

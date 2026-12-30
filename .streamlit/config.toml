@@ -1,6 +1,70 @@
+# ReGridIQ's look, after the high-performance HMI idea (ISA-101) used in control rooms:
+# calm neutral surfaces, one blue for what can be clicked, and colour kept for status
+# (green within the limits, red over one), always with words beside it.
+# Light and dark both: the viewer's system setting picks one, or the menu's theme switch.
+
 [theme]
-base = "light"
-primaryColor = "#0F766E"
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500;600;700&display=swap"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+baseFontWeight = 400
+codeFontSize = "13px"
+headingFontSizes = ["32px", "22px", "18px", "16px", "15px", "14px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 600
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+linkUnderline = false
+paddingTop = "3rem"
+paddingBottom = "3rem"
+
+[theme.light]
+primaryColor = "#1D4ED8"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F7"
+codeBackgroundColor = "#F2F4F7"
+textColor = "#101828"
+linkColor = "#1D4ED8"
+borderColor = "#D0D5DD"
+codeTextColor = "#344054"
+blueColor = "#1D4ED8"
+greenColor = "#079455"
+yellowColor = "#DC6803"
+orangeColor = "#E04F16"
+redColor = "#D92D20"
+violetColor = "#6938EF"
+grayColor = "#667085"
+dataframeBorderColor = "#E4E7EC"
+dataframeHeaderBackgroundColor = "#F9FAFB"
+dataframeHeaderTextColor = "#475467"
+
+[theme.dark]
+primaryColor = "#2563EB"
+backgroundColor = "#0F131A"
+secondaryBackgroundColor = "#1A202B"
+codeBackgroundColor = "#1A202B"
+textColor = "#ECEFF4"
+linkColor = "#7AA7FF"
+borderColor = "#344054"
+codeTextColor = "#D0D5DD"
+blueColor = "#7AA7FF"
+greenColor = "#47CD89"
+yellowColor = "#FDB022"
+orangeColor = "#F38744"
+redColor = "#F97066"
+violetColor = "#A48AFB"
+grayColor = "#98A2B3"
+dataframeBorderColor = "#2A3240"
+dataframeHeaderBackgroundColor = "#151B24"
+dataframeHeaderTextColor = "#D0D5DD"
+
+[client]
+# No Deploy button or developer menu, only the theme switch. To get them back while
+# developing:  uv run streamlit run app/streamlit_app.py --client.toolbarMode developer
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

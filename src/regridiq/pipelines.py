@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from regridiq.config import Settings
-from regridiq.steps import NotBuiltYet
 
 # pandas and matplotlib load inside the functions, so `regridiq --help` stays quick.
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     import pandas as pd
 
+    from regridiq.agent.graph import AgentReply
     from regridiq.config import ModelConfig
     from regridiq.data.surge import SurgeShape
     from regridiq.domain import Station
@@ -377,6 +379,22 @@ def train_surge_model(settings: Settings) -> SurgeModelReport:
     )
 
 
-def evaluate_agent(settings: Settings) -> Path:
-    """Step 6: the 40 questions in evals/agent_questions.yaml; save results/agent_eval.md."""
-    raise NotBuiltYet(6, "the agent's 40-question test")
+def evaluate_agent(settings: Settings, ask: Callable[[str], AgentReply] | None = None) -> Path:
+    """Step 6: the 40 questions in evals/agent_questions.yaml; save results/agent_eval.md.
+
+    ask defaults to the real agent, which calls Claude and costs money, or a local model
+    server if settings name one.
+    """
+    from regridiq.agent import evaluate
+
+    questions = evaluate.load_questions(settings.root_dir / "evals" / "agent_questions.yaml")
+    # A local model server on a laptop answers one question at a time; more would only queue.
+    workers = 1 if settings.llm_base_url else evaluate.WORKERS
+    report = evaluate.run_eval(questions, ask, workers=workers)
+    settings.results_dir.mkdir(parents=True, exist_ok=True)
+    path = settings.results_dir / "agent_eval.md"
+    markdown = evaluate.to_markdown(
+        report, model=settings.llm_model, effort=settings.llm_effort, server=settings.llm_base_url
+    )
+    path.write_text(markdown + "\n", encoding="utf-8")
+    return path

@@ -5,75 +5,79 @@ import streamlit as st
 
 from regridiq import services
 from regridiq.charts import course_chart
-from regridiq.ui import chart_theme, limits_caption, situation_form, until_built
-
-st.title("What if?")
-st.markdown(
-    "Try a situation before it happens. The default is a hard one: a 6-hour outage at 45 °C "
-    "with supply back at 8 pm."
+from regridiq.ui import (
+    chart_theme,
+    limits_caption,
+    page_header,
+    peak_tiles,
+    same_surge,
+    situation_form,
+    until_built,
+    verdict,
+    within_limits,
 )
 
-situation = situation_form("what-if", outage_hours=6.0, ambient_c=45.0, hour=20)
+page_header(
+    "What if?",
+    "Try a situation before it happens: the planner against switching every feeder on at "
+    "once. The default is a hard one: a 6-hour outage at 45 °C, supply back at 20:00.",
+    icon=":material/science:",
+)
+
+situation = situation_form()
 if situation is not None:
     with until_built():
-        forecasts = services.predict_surge(situation)
-        st.dataframe(
-            [
-                {
-                    "Feeder": f.feeder_id,
-                    "Predicted peak (x normal)": round(f.peak, 2),
-                    "Planned for, with margin": round(f.peak_with_margin, 2),
-                }
-                for f in forecasts
-            ],
-            hide_index=True,
-        )
         plan = services.make_plan(situation)
-        st.metric(
-            "Average customer wait with the planner", f"{plan.mean_customer_wait_min:.1f} min"
-        )
-
-        st.markdown("#### The shared transformer, minute by minute")
         at_once = services.make_plan(situation, "all_at_once")
         courses = dict(
             zip(
-                ("Planner", "All at once"), services.predicted_courses([plan, at_once]), strict=True
+                ("Planner", "All at once"),
+                services.predicted_courses([plan, at_once]),
+                strict=True,
             )
         )
         limits = services.get_station().limits
-        tiles = st.columns(4)
-        for column, (name, course) in zip((0, 2), courses.items(), strict=True):
-            tiles[column].metric(
-                f"{name}: highest hot spot", f"{course['hot_spot_c'].max():.0f} °C"
-            )
-            tiles[column + 1].metric(
-                f"{name}: highest load (times rated)", f"{course['load_pu'].max():.2f}"
-            )
+
+        cards = (
+            ("Planner", ":material/timeline:", "Switches on the next feeder once it is safe", plan),
+            ("All at once", ":material/bolt:", "Every shed feeder at the same moment", at_once),
+        )
+        for column, (name, icon, caption, each) in zip(st.columns(2), cards, strict=True):
+            course = courses[name]
+            with column.card(name, icon=icon, caption=caption):
+                st.markdown(verdict(within_limits(course, limits)))
+                wait, hot_spot, load = st.columns(3)
+                wait.metric("Average wait", f"{each.mean_customer_wait_min:.1f} min")
+                peak_tiles((hot_spot, load), course, limits, border=False)
+
         theme = chart_theme()
-        st.altair_chart(
-            course_chart(
-                courses,
-                "hot_spot_c",
-                limit=limits.hot_spot_c,
-                limit_label=f"Limit {limits.hot_spot_c:g} °C",
-                title="Hot spot (°C)",
-                value_format=".0f",
-                zero=False,
-                theme=theme,
-            ),
-            width="stretch",
-        )
-        st.altair_chart(
-            course_chart(
-                courses,
-                "load_pu",
-                limit=limits.load_pu,
-                limit_label=f"Limit {limits.load_pu:g} times rated",
-                title="Load (times rated)",
-                theme=theme,
-            ),
-            width="stretch",
-        )
+        hot_card, load_card = st.columns(2)
+        with hot_card.card("Hot spot, minute by minute", icon=":material/device_thermostat:"):
+            st.altair_chart(
+                course_chart(
+                    courses,
+                    "hot_spot_c",
+                    limit=limits.hot_spot_c,
+                    limit_label=f"Limit {limits.hot_spot_c:g} °C",
+                    title="Hot spot (°C)",
+                    value_format=".0f",
+                    zero=False,
+                    theme=theme,
+                ),
+                width="stretch",
+            )
+        with load_card.card("Load on the transformer", icon=":material/electric_bolt:"):
+            st.altair_chart(
+                course_chart(
+                    courses,
+                    "load_pu",
+                    limit=limits.load_pu,
+                    limit_label=f"Limit {limits.load_pu:g} times rated",
+                    title="Load (times rated)",
+                    theme=theme,
+                ),
+                width="stretch",
+            )
         st.caption(
             "Both lines use the surge the planner plans for, with the safety margin: what it "
             "guards against, not a measurement."
@@ -84,7 +88,30 @@ if situation is not None:
                 "switch on; the rest wait for the engineer."
             )
         )
-        with st.expander("The numbers behind the charts"):
+
+        forecasts = services.predict_surge(situation)
+        with st.card("The surge each feeder will draw", icon=":material/trending_up:"):
+            same = same_surge(forecasts)
+            if same is not None:
+                st.markdown(
+                    f"Every feeder: a predicted peak of **{same.peak:.2f} times** its normal "
+                    f"load. The planner plans for **{same.peak_with_margin:.2f} times**, with "
+                    "the safety margin on top."
+                )
+            else:
+                st.dataframe(
+                    [
+                        {
+                            "Feeder": f"F{f.feeder_id}",
+                            "Predicted peak (times normal)": round(f.peak, 2),
+                            "Planned for, with the margin": round(f.peak_with_margin, 2),
+                        }
+                        for f in forecasts
+                    ],
+                    hide_index=True,
+                )
+
+        with st.expander("The numbers behind the charts", icon=":material/table_chart:"):
             st.dataframe(
                 pd.concat(
                     [c.assign(plan=name) for name, c in courses.items()], ignore_index=True

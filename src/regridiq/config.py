@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Literal, Self
 
 import yaml
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from regridiq.domain import Limits, Record, Transformer
@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     # The agent's Claude model and how hard it thinks (build step 6).
     llm_model: str = "claude-opus-5-5"
     llm_effort: Effort = "medium"
+    # Empty means Claude's own API. To test the agent for free, point it at a model server on
+    # your machine that speaks the same Messages API, like Ollama at http://localhost:11434,
+    # and set llm_model to one of its models (qwen3:8b). The answers then come from that
+    # model, not from Claude.
+    llm_base_url: str = ""
+    # The Claude API key, read as ANTHROPIC_API_KEY (no REGRIDIQ_ prefix) from the environment
+    # or .env. Leave it unset to use the sign-in from `ant auth login` instead.
+    anthropic_api_key: SecretStr | None = Field(None, validation_alias="ANTHROPIC_API_KEY")
     # If set, the API saves plans and decisions only with the header X-ReGridIQ-Key: <write_key>.
     write_key: str = ""
     # With no write_key the API refuses to save, unless this is turned on. Your own machine only.

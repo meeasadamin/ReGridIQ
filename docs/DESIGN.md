@@ -115,6 +115,23 @@ The four tools (`agent/tools.py`): `predict_surge`, `make_plan`, `compare_plans`
 `explain_step`. Each runs through `services.py`, so the agent quotes the numbers the app
 shows.
 
+Added while building it:
+
+- **Tools hand over the numbers an answer needs.** An honest answer often wants a number
+  no tool returned: "the planner's wait is 5.9 min shorter", "31% more than normal",
+  "switch at 9:52 pm". Rather than let the model do arithmetic, the tools return these
+  ready-made: clock times both ways, the surge as a percentage, and each method's wait and
+  peaks minus the planner's (worked out from the rounded numbers, so they agree with what
+  is quoted). Every result also repeats the situation and the limits.
+- **A rounded number is not invented.** "12 minutes" may come from 11.6: an answer number
+  with d decimals matches a source within half a unit of its last decimal. A number written
+  with % also matches a fraction (10% for 0.1).
+- **The Ask page shows the check.** When an answer has a number no tool gave, the page
+  warns the engineer to check it on the Plan page before acting on it.
+- **No sign-in is caught early.** Without an API key or `ant auth login`, the SDK makes a
+  client anyway and fails on the first request with a TypeError; `default_client` checks
+  first and raises the SDK's own error, which the app and the command line explain.
+
 ## Tests
 
 `uv run pytest` runs everything. Tests of finished parts must pass; tests of unbuilt steps

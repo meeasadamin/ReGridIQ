@@ -130,6 +130,12 @@ class Situation(Record):
     def outage_h(self) -> float:
         return self.outage_min / 60
 
+    def clock(self, minute: float) -> str:
+        """The time of day minute minutes after restore_at, to the nearest minute: "21:52",
+        or "02:26 next day" once it is past midnight."""
+        at = self.restore_at + timedelta(minutes=round(minute))
+        return f"{at:%H:%M}" + (" next day" if at.date() > self.restore_at.date() else "")
+
 
 class SurgeForecast(Record):
     """The predicted surge on one feeder when it is switched back on."""
