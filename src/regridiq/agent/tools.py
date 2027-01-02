@@ -7,6 +7,8 @@ required and no others are allowed, so a call is either complete or rejected.
 
 from __future__ import annotations
 
+import json
+import math
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
@@ -100,6 +102,39 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 TOOL_NAMES: tuple[str, ...] = tuple(tool["name"] for tool in TOOLS)
+
+
+def read_arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """The arguments with numbers sent as text read as numbers: "6" as 6, "[2, 5]" as [2, 5].
+
+    Small local models write them that way; Claude's strict tool calls never do. Only text
+    that is plainly a number is changed, so run_tool still refuses "six" or "8 pm".
+    """
+    schema = next((tool["input_schema"] for tool in TOOLS if tool["name"] == name), None)
+    if schema is None:
+        return arguments
+    kinds = {key: prop["type"] for key, prop in schema["properties"].items()}
+    return {key: _read_text(value, kinds.get(key, "")) for key, value in arguments.items()}
+
+
+def _read_text(value: Any, kind: str) -> Any:
+    """value as the kind of thing the schema asks for, or unchanged if it isn't plainly one."""
+    if kind == "array":
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                return value
+            return _read_text(parsed, kind) if isinstance(parsed, list) else value
+        items = [_read_text(item, "integer") for item in value] if isinstance(value, list) else []
+        return items if items and all(isinstance(item, int) for item in items) else value
+    if kind not in ("number", "integer") or not isinstance(value, str):
+        return value
+    try:
+        number = int(value) if kind == "integer" else float(value)
+    except ValueError:
+        return value
+    return number if math.isfinite(number) else value
 
 
 def run_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:

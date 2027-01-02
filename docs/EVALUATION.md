@@ -201,6 +201,34 @@ time (170 minutes, measured in 41 homes) and the surge's size on whole feeders a
 assumptions most worth checking against real feeder readings (docs/ASSUMPTIONS.md,
 question 5).
 
+### The agent (`results/agent_eval.md`)
+
+**Not passed yet, and not yet run on Claude**, the model the agent is built for. The 40
+questions were run on 2 January 2027 on a free local model, Llama 3.2 3B, on a laptop with no
+graphics card (42 minutes):
+
+| | Llama 3.2 3B | Target |
+|---|---|---|
+| Right tool, with the right situation | 15 of 40 | 36 or more |
+| Answers with invented numbers | 3 | 0 |
+
+- **It usually picks the right tool but fills it in wrongly.** It called the wanted tool in 35
+  of the 40, then got the situation wrong in 20 of those, often sending the prompt's own
+  examples (1.5 hours, hour 20) instead of the question's numbers.
+- **Urdu is its weak point:** 3 of 19 questions in Urdu or Roman Urdu, 12 of 21 in English.
+- **It never asks or declines:** it called a tool in all 4 questions that need none.
+
+So the loop, the tools and the scoring work from end to end, and the invented-number check
+caught real inventions. It says nothing about how Claude would score. The prompt was not tuned
+to this model, because that would fit it to the wrong one. To repeat it, with Ollama running:
+
+```bash
+ollama pull llama3.2:3b
+ollama create llama3.2:3b-8k -f evals/llama3.2.Modelfile
+# in .env: REGRIDIQ_LLM_BASE_URL=http://localhost:11434 and REGRIDIQ_LLM_MODEL=llama3.2:3b-8k
+uv run regridiq agent eval
+```
+
 ### Earlier numbers to reproduce
 
 The project plan reports these from earlier code that is not in this repository. They are

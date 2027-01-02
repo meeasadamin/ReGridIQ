@@ -117,6 +117,9 @@ shows.
 
 Added while building it:
 
+- **Numbers sent as text are read as numbers** before a tool runs (`read_arguments`): a small
+  local model sends `"6"` where Claude's strict calls send `6`. Text that is not plainly a
+  number is still refused.
 - **Tools hand over the numbers an answer needs.** An honest answer often wants a number
   no tool returned: "the planner's wait is 5.9 min shorter", "31% more than normal",
   "switch at 9:52 pm". Rather than let the model do arithmetic, the tools return these

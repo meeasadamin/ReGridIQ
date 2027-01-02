@@ -6,7 +6,7 @@ import pytest
 from regridiq import services
 from regridiq.agent.evaluate import load_questions
 from regridiq.agent.grounding import invented_numbers, numbers_in, numbers_in_results
-from regridiq.agent.tools import TOOL_NAMES, TOOLS, clock_time, run_tool
+from regridiq.agent.tools import TOOL_NAMES, TOOLS, clock_time, read_arguments, run_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -164,3 +164,47 @@ def test_a_rounded_number_or_a_percentage_is_not_invented():
 def test_numbers_from_the_question_and_the_limits_are_allowed():
     answer = "After the 6-hour outage the hot spot stays under 120 °C and 1.5 times rated."
     assert invented_numbers(answer, question="6 hours off", tool_results=[]) == []
+
+
+def test_numbers_sent_as_text_are_read_as_numbers():
+    sent = {
+        "outage_hours": "1.5",
+        "ambient_c": " 45 ",
+        "hour_of_day": "20",
+        "feeders": "[2, 5]",
+        "pinned_first": ["5"],
+        "method": "planner",
+    }
+    assert read_arguments("make_plan", sent) == {
+        "outage_hours": 1.5,
+        "ambient_c": 45.0,
+        "hour_of_day": 20,
+        "feeders": [2, 5],
+        "pinned_first": [5],
+        "method": "planner",
+    }
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("outage_hours", "six"),
+        ("ambient_c", "nan"),
+        ("hour_of_day", "20.5"),
+        ("hour_of_day", "8 pm"),
+        ("feeders", "all"),
+        ("feeders", ["2", "x"]),
+        ("feeders", None),
+        ("hour_of_day", True),
+    ],
+)
+def test_text_that_is_not_plainly_a_number_is_left_for_the_tool_to_refuse(key, value):
+    arguments = {**HOT_EVENING, key: value}
+    assert read_arguments("predict_surge", arguments) == arguments
+    with pytest.raises(ValueError, match=key):
+        run_tool("predict_surge", arguments)
+
+
+def test_a_well_formed_call_is_not_changed():
+    assert read_arguments("predict_surge", HOT_EVENING) == HOT_EVENING
+    assert read_arguments("open_breaker", {"feeder": "3"}) == {"feeder": "3"}

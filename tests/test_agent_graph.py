@@ -107,6 +107,16 @@ def test_a_failed_tool_goes_back_as_an_error_claude_can_fix():
     assert answer.tool_results == ({"error": result["content"]},)
 
 
+def test_numbers_a_model_sends_as_text_still_reach_the_tool():
+    as_text = {"outage_hours": "6", "ambient_c": "45", "hour_of_day": "20", "feeders": "[]"}
+    claude = ScriptedClaude(
+        reply(tool_use("t1", "predict_surge", as_text), stop="tool_use"), reply(text("Done."))
+    )
+    answer = ask("Surge after 6 hours at 45 °C, back at 20:00?", client=claude)
+    assert answer.tool_inputs == (HOT_EVENING,)
+    assert "error" not in answer.tool_results[0]
+
+
 def test_all_results_of_one_turn_go_back_in_one_message():
     claude = ScriptedClaude(
         reply(

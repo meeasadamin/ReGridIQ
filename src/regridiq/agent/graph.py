@@ -38,7 +38,7 @@ import anthropic
 from langgraph.graph import END, START, StateGraph
 
 from regridiq.agent.prompts import SYSTEM_PROMPT
-from regridiq.agent.tools import TOOLS, run_tool
+from regridiq.agent.tools import TOOLS, read_arguments, run_tool
 from regridiq.config import get_settings
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -123,7 +123,7 @@ def build_graph(client: Any = None) -> Any:
         results: list[dict[str, Any]] = []
         calls: list[_ToolCall] = []
         for block in blocks:
-            arguments = dict(block.input)
+            arguments = read_arguments(block.name, dict(block.input))
             try:
                 result = run_tool(block.name, arguments)
             except ValueError as error:  # a bad call: tell Claude why, so it can fix it
