@@ -227,7 +227,7 @@ To deploy (step by step in docs/DEPLOY.md): Streamlit Community Cloud (or the Do
 with a free PostgreSQL database in `REGRIDIQ_DATABASE_URL`. Commit `artifacts/`: the app needs the files steps 1 to 4 wrote
 there, because the raw data is not deployed.
 
-**Outcome (28 Dec 2026): built; not yet deployed.**
+**Outcome: built on 28 Dec 2026, live by 2 Jan 2027 at https://regridiq.streamlit.app.**
 
 - **Explanations** (`planner/explain.py`): one sentence per step, from the numbers the
   planner recorded. For example: "Feeder 10 (1,310 customers) at minute 112: waited 112 min
@@ -247,8 +247,8 @@ there, because the raw data is not deployed.
 - **Compare**: every method's predicted peaks for one situation, where only the planner's
   were shown before.
 
-Left: deploy it (docs/DEPLOY.md). That needs a Streamlit Community Cloud account and a
-PostgreSQL database, both free.
+Left: check that a saved decision is still there after the app restarts (docs/DEPLOY.md,
+"Check it").
 
 **Then start applying for jobs with the live link.**
 
@@ -271,8 +271,9 @@ To call Claude from your own machine, sign in once with `ant auth login`, or put
 
 **Backup plan:** if the agent runs late, drop it. Steps 1 to 5 stand on their own.
 
-**Outcome (28 Dec 2026): built and tested with a stand-in for Claude; the 40 questions
-have not been run against Claude yet.**
+**Outcome: built on 28 Dec 2026 and tested with a stand-in for Claude. On 2 Jan 2027 a free
+local model (Llama 3.2 3B) got 15 of the 40 questions right, so this step is not finished;
+the 40 questions have not been run against Claude yet (docs/EVALUATION.md, "The agent").**
 
 - **Tools** (`agent/tools.py`): the four tools run through `services.py`, so the agent
   quotes what the app shows (a test checks `compare_plans` against the Compare page). Every

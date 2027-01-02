@@ -1,58 +1,56 @@
 # The 2-minute video
 
 What the video shows, and what is said, in order: the problem, the plan for a 45 °C evening,
-and the comparison with simpler methods. It is also the video's transcript. About 290
-spoken words: two minutes at an easy pace.
+and the comparison with simpler methods. It is also the video's transcript (2:01).
 
-Every number below comes from the app for the same situation (6 hours off, 45 °C, supply
-back at 8 pm, all ten feeders), or from [results/methods_test.md](../results/methods_test.md).
-If the code changes, check them again before recording.
+Recorded on 2 January 2027 from the app itself, with a computer voice and captions. The
+evening's numbers are the app's own for that day (6 hours off, 45 °C, supply back at 8 pm, all
+ten feeders); the 1,000 outages are [results/methods_test.md](../results/methods_test.md).
 
-## Before recording
+**The evening's numbers depend on the date.** The surge model uses the month and the weekday,
+and the app takes both from today. For this same evening, 30 December 2026 gives an average
+wait of 46.6 minutes, 2 January 2027 gives 42.9, and 1 January 2027, a Friday, gives none. So
+the live app can show other numbers than the video. The 1,000 outages do not change: each has
+its own date. Before recording again, read the numbers off the app on that day.
 
-- Run `uv run regridiq serve app` and open http://localhost:8501 (or the live link).
-- Close the Streamlit pop-up in the top right, and zoom the browser to 110%.
-- On the Restoration plan page, set: outage 6 hours, 45 °C, supply returns at 20, all ten
-  feeders, nothing pinned first.
-- Record the screen with Clipchamp or the Xbox Game Bar (Win + Alt + R), both in Windows 11.
-  Upload it to YouTube as unlisted and put the link in the README.
+## 0:00 to 0:30: the problem
 
-## 0:00 to 0:25 — The problem
+*On screen: Overview and The surge.*
 
-*On screen: the Home page, then The surge.*
+> In Pakistan, load shedding switches whole 11 kV feeders off. When a feeder comes back
+> after hours without power, every air conditioner, fridge and UPS starts at once, and the
+> load jumps. I measured it in 41 Lahore homes: in summer, about one and a half times
+> normal load, fading over about three hours. Switch every feeder on together and the grid
+> station's shared transformer can overheat. Wait too long, and people sit in the dark.
 
-> In Pakistan, load shedding switches whole 11 kV feeders off. When a feeder comes back after
-> hours without power, every air conditioner, fridge and UPS starts at once, and the load
-> jumps. I measured it in 41 Lahore homes: about one and a half times normal load, fading
-> over about three hours. Switch every feeder on together and the grid station's shared
-> transformer overheats. Wait too long, and people sit in the dark.
+## 0:30 to 1:13: the plan for a 45 °C evening
 
-## 0:25 to 1:15 — The plan for a 45 °C evening
-
-*On screen: Restoration plan, with the settings above. Scroll slowly through the steps.*
+*On screen: Restoration plan, and What if? for the temperature.*
 
 > ReGridIQ advises the control-room engineer which feeder to switch on first, and when.
-> Here all ten feeders were off for six hours on a 45-degree evening, and supply is back at
-> 8 pm. For each feeder it predicts the surge, adds a safety margin, and works out the
-> transformer's temperature minute by minute with the IEC 60076-7 equations. Seven feeders
-> can go on straight away. The last three wait for the transformer to cool: feeder 10 at
-> 9:52, feeder 8 at five to one, feeder 9 at 2:26 in the morning. Every step says why. The
-> engineer approves, changes or rejects the plan; the software never switches anything.
+> Here, all ten feeders were off for six hours on a 45 °C evening, and supply is back at 8
+> pm. It predicts each feeder's surge, adds a safety margin, and works out the
+> transformer's temperature minute by minute, with the IEC 60076-7 equations. Seven
+> feeders can go on straight away. The last three wait for the transformer to cool: feeder
+> 10 until 9:17 pm, feeder 8 until 12:44 am, feeder 9 until 2:18 am. Every step says why.
+> The engineer approves, changes or rejects the plan. The software never switches
+> anything.
 
-## 1:15 to 1:45 — The comparison
+## 1:13 to 1:48: the comparison
 
-*On screen: Compare methods for the same evening, then the results table in the README.*
+*On screen: Compare methods, for the same evening and then for the 1,000 outages.*
 
-> For this evening, switching everything at once takes the transformer's hot spot to 139
-> degrees, well over the 120-degree limit. A fixed delay, or a lookup table, still reaches
-> 141. The planner stays at 120, and its average wait, 46 minutes, is shorter than their 52.
-> Over 1,000 simulated outages the planner went over a limit in 1% of them, against 1.4 to
-> 4.9% for the simpler methods, and customers waited under a minute on average, not half an
-> hour.
+> For this evening, switching everything on at once is predicted to take the transformer's
+> hot spot to 135 °C, well over the 120 °C limit. A fixed delay, or a lookup table, still
+> reaches 138 °C. The planner stays at 120 °C, and its average wait, 43 minutes, is
+> shorter than their 52. Over 1,000 simulated outages, the planner went over a limit in
+> 1.0%, against 1.4% to 4.9% for the simpler methods. Customers waited under a minute on
+> average; the timed methods took over half an hour.
 
-## 1:45 to 2:00 — The limits
+## 1:48 to 2:01: the limits
 
-*On screen: the Limits section of the README.*
+*On screen: the links.*
 
 > These results come from a simulation, not a real grid station, and every assumption is
-> written up for an engineer to review. The code, the data and every number are on GitHub.
+> written up for an engineer to review. The code, the data sources and every number are on
+> GitHub.

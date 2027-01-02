@@ -10,15 +10,19 @@ limits: a 120 °C winding hot-spot and 1.5 times its rated load.
 
 ReGridIQ only advises. It never controls real equipment.
 
-> **Status: under construction.** Steps 1 to 4 of the seven build steps listed below are
-> done: the surge after load shedding, measured on real Lahore homes; the transformer
-> temperature model, which matches the reference library; the planner, compared with three
-> simpler methods on 1,000 simulated outages; and a LightGBM surge forecast, tested on later
-> months. Step 5, the app, is built and not yet deployed: the plan with its reasons, a
-> diagram of the station, approve / change / reject, and a minute-by-minute "what if?".
-> Step 6, the AI agent, is built and tested against a stand-in for Claude; its
-> 40-question test against Claude has not been run yet.
-> Every number this project reports comes from the code and data in this repository.
+**Live app: [regridiq.streamlit.app](https://regridiq.streamlit.app)** ·
+[video transcript](docs/VIDEO.md) · [design](docs/DESIGN.md) ·
+[assumptions to review](docs/ASSUMPTIONS.md)
+
+- **Measured on real data:** the surge after load shedding, from 1,585 outages in 41 Lahore homes.
+- **Checked physics:** the transformer model matches the reference library within 0.1 °C.
+- **Tested against simpler methods:** on 1,000 simulated outages the planner went over a limit in
+  1.0%, against 1.4% to 4.9%. Customers waited 0.6 minutes on average, against 33 to 35 for the
+  two methods on a timer.
+- **An AI agent built to quote, not calculate:** every number in its answers is checked against
+  what the tools returned. Its 40-question test is [not passed yet](#the-ai-agent-built-not-passed-yet).
+
+Every number here comes from the code and data in this repository.
 
 ## First result: the surge after load shedding
 
@@ -71,6 +75,14 @@ error the planner still beats the lookup table (above). With the 85% the small g
 it stays under the 2% target but goes over a limit a little more often than the lookup
 table (1.6% against 1.4%). Details: [docs/EVALUATION.md](docs/EVALUATION.md).
 
+## The AI agent: built, not passed yet
+
+The agent answers in English, Urdu or Roman Urdu with four tools that run this project's own
+code. Its test is 40 questions: the right tool, with the right situation, in 36 or more, and no
+invented numbers. So far it has run only on a small free model on a laptop (Llama 3.2 3B), which
+got 15 of 40 and invented numbers in 3 answers. It has not been run on Claude, the model it is
+built for. Every question and answer: [results/agent_eval.md](results/agent_eval.md).
+
 ## Why it matters
 
 Load shedding in Pakistan switches whole 11 kV feeders off. In September 2026 about 3,500 of the
@@ -100,6 +112,8 @@ ReGridIQ flags the risky ones for a check instead.
 - Results come from simulation, not a real grid station.
 - The station's loading is assumed: its transformer reaches its rating at the daily peak. At less
   loaded stations the measured surge breaks no limit, so there is nothing to plan.
+- The surge forecast uses the month and weekday, and the app takes them from today's date. The
+  same outage and temperature can give a different plan on another day.
 - Voltage drop, protection relays and the first split-second current rush are not modelled.
 - The homes are from Lahore and may not match other areas.
 - The home readings are from 2018–19. Rooftop solar has spread since, which may change the surge.
@@ -128,7 +142,7 @@ You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 for you if ne
 ```bash
 uv sync                          # create .venv and install everything
 uv run regridiq info             # check the setup
-uv run pytest                    # finished parts pass; unbuilt steps show as "xfail"
+uv run pytest                    # run the tests
 uv run regridiq data download    # PRECON Lahore homes and weather into data/raw (about 175 MB)
 uv run regridiq serve app        # the Streamlit app on http://localhost:8501
 uv run regridiq serve api        # the API; docs on http://127.0.0.1:8000/docs
