@@ -152,9 +152,13 @@ stands in for the time of day. Lahore never reached 45 °C, so that column keeps
 delay.
 
 Decided: a plan that stops at "no safe plan" is scored with each feeder it left switched
-240 minutes after the one before (the planner found a safe plan in all 1,000 test outages).
-The planner tries "switch now" first and only then every minute up to 240 minutes, in one
-batch: 3 to 7 times faster, with the same plans.
+`max_wait_min` after the one before (the planner found a safe plan in all 1,000 test
+outages). The planner tries "switch now" first and only then every minute up to
+`max_wait_min`, in one batch: 3 to 7 times faster, with the same plans.
+
+Changed on 2 Jan 2027: `max_wait_min` from 240 to 720 minutes. On the app's default evening
+(6 hours at 45 °C, supply back at 20:00) with F9 put first, F10 is safe at minute 250, so the
+planner gave up 10 minutes too early and said "no safe plan".
 
 Sensitivity (`results/sensitivity.md`, docs/EVALUATION.md). With much less accurate
 predictions the planner still beats the lookup table (1.2% against 1.4%). With a surge 40%

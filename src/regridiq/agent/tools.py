@@ -255,19 +255,19 @@ def _outcome(plan: Plan, course: pd.DataFrame) -> dict[str, Any]:
     limits = services.get_station().limits
     hot_spot = float(course["hot_spot_c"].max())
     load = float(course["load_pu"].max())
-    switched = {step.feeder_id for step in plan.steps}
+    wait = plan.mean_customer_wait_min
     return {
         "method": plan.method,
-        "mean_customer_wait_min": round(plan.mean_customer_wait_min, 1),
+        "mean_customer_wait_min": None if wait is None else round(wait, 1),
         "last_switch_min": _minutes(max((s.switch_at_min for s in plan.steps), default=0.0)),
         "predicted_peak_hot_spot_c": round(hot_spot, 1),
         "predicted_peak_load_pu": round(load, 2),
         "within_limits": (
             hot_spot <= limits.hot_spot_c + 1e-6
             and load <= limits.load_pu + 1e-6
-            and set(plan.situation.shed_feeders) <= switched
+            and not plan.left_off
         ),
-    }
+    } | ({"feeders_left_off": list(plan.left_off)} if plan.left_off else {})
 
 
 def _step(plan: Plan, step: PlanStep) -> dict[str, Any]:
@@ -289,7 +289,11 @@ def clock_time(situation: Situation, minute: float) -> str:
     return f"{text}, next day" if at.date() > situation.restore_at.date() else text
 
 
-def _difference(row: dict[str, Any], planner: dict[str, Any], key: str, digits: int) -> float:
+def _difference(
+    row: dict[str, Any], planner: dict[str, Any], key: str, digits: int
+) -> float | None:
+    if row[key] is None or planner[key] is None:  # no average wait: a feeder is left off
+        return None
     return round(row[key] - planner[key], digits) + 0.0  # + 0.0 turns -0.0 into 0.0
 
 

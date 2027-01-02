@@ -34,7 +34,7 @@ lookup_bins:                 # the lookup table has one delay for each outage-le
 planner:
   safety_margin: 0.5         # plan for the predicted surge excess times 1.5 (the plan's 50%)
   decision_step_min: 1       # try switching the next feeder every minute
-  max_wait_min: 240          # if nothing is safe after 4 hours, report "no safe plan" to the engineer
+  max_wait_min: 720          # if nothing is safe after 12 hours, report "no safe plan" to the engineer
   horizon_min: 240           # how far ahead each switch is checked
 
 # "When the assumptions change": run every case and publish every result.

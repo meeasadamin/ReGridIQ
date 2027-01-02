@@ -84,13 +84,12 @@ def with_predicted_peaks(
     """
     course = predicted_course(plan, station, forecasts, start=start)
     hot_spot, load = float(course["hot_spot_c"].max()), float(course["load_pu"].max())
-    every_feeder = {step.feeder_id for step in plan.steps} >= set(plan.situation.shed_feeders)
     limits = station.limits
     return plan.model_copy(
         update={
             "predicted_peak_hot_spot_c": hot_spot,
             "predicted_peak_load_pu": load,
-            "safe_plan_found": every_feeder
+            "safe_plan_found": not plan.left_off
             and hot_spot <= limits.hot_spot_c
             and load <= limits.load_pu,
         }

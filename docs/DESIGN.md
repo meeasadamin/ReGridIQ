@@ -62,9 +62,11 @@ predicted 1.8 into 1 + 0.8 × 1.5 = 2.2.
 
 **The methods.** All four use the same order (pinned feeders first, then the most customers
 first) and differ only in timing; see docs/EVALUATION.md. The planner looks ahead
-`horizon_min` minutes at each decision minute. If no time within `max_wait_min` is safe, it
-stops and reports "no safe plan", because at 45 °C even normal load can push the hot spot
-past 120 °C.
+`horizon_min` (4 hours) at each decision minute. If no time within `max_wait_min` (12 hours)
+is safe, it stops and reports "no safe plan", because at 45 °C even normal load can push the
+hot spot past 120 °C. After a wait longer than 4 hours it also checks the minutes in between,
+which the previous switch's look-ahead did not reach. A plan that leaves a feeder off gives
+no average wait, and names the feeders instead: their customers are still waiting.
 
 ## The app
 

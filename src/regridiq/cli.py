@@ -284,7 +284,11 @@ def plan(
     for step in result.steps:
         table.add_row(str(step.order), str(step.feeder_id), f"{step.switch_at_min:g}")
     console.print(table)
-    console.print(f"Average customer wait: {result.mean_customer_wait_min:.1f} min")
+    if result.mean_customer_wait_min is None:
+        console.print(f"No safe plan. Feeders left off: {', '.join(map(str, result.left_off))}")
+        console.print(result.note)
+    else:
+        console.print(f"Average customer wait: {result.mean_customer_wait_min:.1f} min")
 
 
 # --- Step 4 ----------------------------------------------------------------------------

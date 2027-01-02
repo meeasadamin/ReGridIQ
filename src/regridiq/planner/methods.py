@@ -56,6 +56,17 @@ def mean_customer_wait(station: Station, steps: Sequence[PlanStep]) -> float:
     return waited / sum(customers)
 
 
+def plan_wait(situation: Situation, station: Station, steps: Sequence[PlanStep]) -> float | None:
+    """mean_customer_wait over every customer shed, or None while a shed feeder is left off.
+
+    Its customers are still waiting, for nobody knows how long. An average over the others
+    would make a plan that gives up look quicker than one that brings everybody back.
+    """
+    if set(situation.shed_feeders) - {step.feeder_id for step in steps}:
+        return None
+    return mean_customer_wait(station, steps)
+
+
 def all_at_once(situation: Situation, station: Station) -> Plan:
     return _evenly_spaced("all_at_once", situation, station, 0.0)
 
@@ -97,7 +108,7 @@ def with_switch_times(plan: Plan, station: Station, switch_at: Mapping[int, floa
     return plan.model_copy(
         update={
             "steps": steps,
-            "mean_customer_wait_min": mean_customer_wait(station, steps) if steps else 0.0,
+            "mean_customer_wait_min": plan_wait(plan.situation, station, steps),
             "predicted_peak_hot_spot_c": None,
             "predicted_peak_load_pu": None,
             "note": "Switch times changed by the engineer.",

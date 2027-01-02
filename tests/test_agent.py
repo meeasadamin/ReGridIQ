@@ -7,6 +7,7 @@ from regridiq import services
 from regridiq.agent.evaluate import load_questions
 from regridiq.agent.grounding import invented_numbers, numbers_in, numbers_in_results
 from regridiq.agent.tools import TOOL_NAMES, TOOLS, clock_time, read_arguments, run_tool
+from regridiq.planner.methods import with_switch_times
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -118,6 +119,24 @@ def test_compare_plans_quotes_the_peaks_the_compare_page_shows():
         assert row["hot_spot_minus_planner_c"] == round(hot_spot, 1)
         load = row["predicted_peak_load_pu"] - planner["predicted_peak_load_pu"]
         assert row["load_minus_planner_pu"] == round(load, 2)
+
+
+def test_a_plan_that_leaves_feeders_off_gives_the_agent_no_wait_to_quote(monkeypatch):
+    def leave_f8_and_f10_off(situation, method="planner"):
+        times = {feeder: 0.0 for feeder in situation.shed_feeders if feeder not in (8, 10)}
+        whole = make_plan(situation, method)
+        return with_switch_times(whole, services.get_station(), times)
+
+    whole = run_tool("make_plan", {**HOT_EVENING, "pinned_first": [], "method": "all_at_once"})
+    assert "feeders_left_off" not in whole
+    make_plan = services.make_plan
+    monkeypatch.setattr(services, "make_plan", leave_f8_and_f10_off)
+    result = run_tool("make_plan", {**HOT_EVENING, "pinned_first": [], "method": "planner"})
+    assert result["mean_customer_wait_min"] is None
+    assert result["feeders_left_off"] == [8, 10]
+    assert result["within_limits"] is False
+    compared = run_tool("compare_plans", HOT_EVENING)
+    assert all(row["wait_minus_planner_min"] is None for row in compared["plans"])
 
 
 def test_explain_step_gives_the_numbers_behind_one_step():

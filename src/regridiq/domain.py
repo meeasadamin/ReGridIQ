@@ -175,10 +175,18 @@ class Plan(Record):
     safe_plan_found: bool = Field(
         True, description="False if no order and timing keeps within the limits"
     )
-    mean_customer_wait_min: float = Field(ge=0)
+    mean_customer_wait_min: float | None = Field(
+        ge=0, description="Over every customer shed. None while a feeder is left off"
+    )
     predicted_peak_hot_spot_c: float | None = None
     predicted_peak_load_pu: float | None = None
     note: str = ""
+
+    @property
+    def left_off(self) -> tuple[int, ...]:
+        """The shed feeders this plan does not switch on: left for the engineer to decide."""
+        switched = {step.feeder_id for step in self.steps}
+        return tuple(f for f in self.situation.shed_feeders if f not in switched)
 
 
 class Outcome(Record):

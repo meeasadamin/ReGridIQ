@@ -74,5 +74,19 @@ def test_the_engineer_can_change_the_switch_times(make_station, sample_plan):
     assert [s.order for s in changed.steps] == [1, 2, 3]
     assert [s.switch_at_min for s in changed.steps] == [0, 10, 30]
     assert all(s.reason is None for s in changed.steps)
-    assert changed.mean_customer_wait_min == pytest.approx((2000 * 10 + 3000 * 30) / 9000)
     assert "changed by the engineer" in changed.note
+
+
+def test_the_average_wait_counts_every_customer_or_is_not_known(make_station, sample_plan):
+    """Leaving a feeder off must not make the wait look shorter: its customers still wait."""
+    everyone = with_switch_times(sample_plan, make_station(), {4: 0, 3: 30, 2: 10, 1: 60})
+    assert everyone.left_off == ()
+    assert everyone.mean_customer_wait_min == pytest.approx(
+        (2000 * 10 + 3000 * 30 + 1000 * 60) / 10000
+    )
+    one_off = with_switch_times(sample_plan, make_station(), {4: 0, 3: 30, 2: 10, 1: None})
+    assert one_off.left_off == (1,)
+    assert one_off.mean_customer_wait_min is None
+    none_on = with_switch_times(sample_plan, make_station(), {})
+    assert none_on.left_off == (1, 2, 3, 4)
+    assert none_on.mean_customer_wait_min is None

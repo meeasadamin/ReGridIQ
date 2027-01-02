@@ -3,7 +3,9 @@
 At each decision minute, try switching on the next feeder in the order. Simulate the shared
 transformer horizon_min ahead with every feeder switched so far drawing its predicted surge
 plus the safety margin. If the hot spot stays at or under its limit and the load at or
-under its limit, switch now; otherwise wait decision_step_min and try again.
+under its limit, switch now; otherwise wait decision_step_min and try again. After a wait
+longer than horizon_min, the minutes the previous switch's simulation did not reach must be
+safe too, so a plan called safe is safe from its first switch to horizon_min past its last.
 
 If a feeder is still not safe after max_wait_min, stop and return the plan so far with
 safe_plan_found=False: the engineer must decide (for example at 45 °C, when even the normal
@@ -35,7 +37,7 @@ from regridiq.network.station import (
     state_at_restore,
 )
 from regridiq.physics.thermal import BoolArray, FloatArray, ThermalState, simulate
-from regridiq.planner.methods import mean_customer_wait, switching_order
+from regridiq.planner.methods import plan_wait, switching_order
 from regridiq.surge.shape import surge_multiplier
 
 
@@ -57,7 +59,7 @@ def plan_restoration(
     forecast_for = {forecast.feeder_id: forecast for forecast in forecasts}
     limits, transformer = station.limits, station.transformer
     step, horizon = settings.decision_step_min, settings.horizon_min
-    times_to_try = step * np.arange(settings.max_wait_min // step + 1.0)  # 0, 1, ... 240 min
+    times_to_try = step * np.arange(settings.max_wait_min // step + 1.0)  # 0, 1, ... 720 min
 
     # Minute by minute from the moment supply can come back, long enough for any plan.
     order = switching_order(situation, station)
@@ -100,8 +102,9 @@ def plan_restoration(
                 break
         if not safe.any():
             note = (
-                f"Feeder {feeder_id} is not safe to switch on within {settings.max_wait_min} "
-                "minutes of the previous switch, even waiting: the engineer must decide."
+                f"Feeder {feeder_id} is not safe to switch on within "
+                f"{settings.max_wait_min / 60:g} hours of the previous switch: the engineer "
+                "must decide."
             )
             break
 
@@ -156,7 +159,7 @@ def plan_restoration(
         situation=situation,
         steps=tuple(steps),
         safe_plan_found=not note,
-        mean_customer_wait_min=mean_customer_wait(station, steps) if steps else 0.0,
+        mean_customer_wait_min=plan_wait(situation, station, steps),
         predicted_peak_hot_spot_c=max((r.predicted_peak_hot_spot_c for r in reasons), default=None),
         predicted_peak_load_pu=max((r.predicted_peak_load_pu for r in reasons), default=None),
         note=note,
@@ -177,8 +180,9 @@ def _predicted_peaks(
     """The peak hot spot and load if this feeder is switched on at each of the options.
 
     One row per option, simulated from the previous switch (where state is) to horizon
-    minutes past that option's switch. Each is judged on those horizon minutes only: what
-    happens before it cannot change with this choice.
+    minutes past that option's switch. Each is judged on those horizon minutes, and on any
+    before its switch that the previous one was not judged on: more than horizon minutes
+    after it, when the load already on can still go over a limit.
     """
     clock = np.arange(previous, int(options[-1]) + horizon)
     since = clock - options[:, None]  # minutes since this feeder came back, one row per option
@@ -187,8 +191,8 @@ def _predicted_peaks(
     )
     load_pu = (committed_kva[clock] + surge_kva) / station.transformer.rated_kva
     hot_spot = simulate(load_pu, ambient_c, station.transformer, start=state).hot_spot_c
-    ahead = (since >= 0) & (since < horizon)
-    return _peak(hot_spot, ahead), _peak(load_pu, ahead)
+    judged = (since < horizon) & ((since >= 0) | (clock >= previous + horizon))
+    return _peak(hot_spot, judged), _peak(load_pu, judged)
 
 
 def _within(peak_hot_spot: FloatArray, peak_load: FloatArray, limits: Limits) -> BoolArray:

@@ -60,6 +60,8 @@ def test_when_nothing_is_safe_it_says_so(config, make_station, situation):
     plan = plan_for(config, make_station(peak_kva=12000), hot)
     assert not plan.safe_plan_found
     assert len(plan.steps) < len(hot.shed_feeders)
+    assert plan.left_off  # and it gives no average wait: these customers are still waiting
+    assert plan.mean_customer_wait_min is None
 
 
 def test_pinned_feeders_go_first(config, make_station, situation):

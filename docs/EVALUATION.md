@@ -47,7 +47,7 @@ limit no more often. Otherwise fix the margin before building any screens.
 
 Two rules of the scoring. In the cases below, the forecasts and the tuned settings stay as
 they are; only the truth changes. When the planner finds no safe plan (the engineer must
-decide), it is scored with each feeder it left switched 240 minutes after the one before.
+decide), it is scored with each feeder it left switched 720 minutes after the one before.
 
 ## When the assumptions change
 

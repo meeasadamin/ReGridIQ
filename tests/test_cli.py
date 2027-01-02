@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from regridiq import pipelines
+from regridiq import pipelines, services
 from regridiq.agent import graph
 from regridiq.cli import app
 from regridiq.config import get_settings
@@ -153,3 +153,21 @@ def test_surge_train_prints_both_errors_and_the_comparison(monkeypatch):
         assert shown in result.output  # how sure the lead is, and each model's bias
     for shown in ("71%", "17%", "prediction_error", "surge_model.txt"):
         assert shown in result.output
+
+
+def test_plan_prints_the_wait_or_names_the_feeders_left_off(monkeypatch, sample_plan):
+    monkeypatch.setattr(services, "make_plan", lambda situation, method: sample_plan)
+    assert "Average customer wait: 7.5 min" in runner.invoke(app, ["plan", "6", "45"]).output
+    gave_up = sample_plan.model_copy(
+        update={
+            "steps": sample_plan.steps[:2],
+            "mean_customer_wait_min": None,
+            "note": "Feeder 2 is not safe.",
+        }
+    )
+    monkeypatch.setattr(services, "make_plan", lambda situation, method: gave_up)
+    result = runner.invoke(app, ["plan", "6", "45"])
+    assert result.exit_code == 0, result.output
+    assert "Feeders left off: 1, 2" in result.output
+    assert "Feeder 2 is not safe." in result.output
+    assert "Average customer wait" not in result.output
