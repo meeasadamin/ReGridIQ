@@ -5,8 +5,11 @@ import streamlit as st
 
 from regridiq import services
 from regridiq.charts import course_chart
+from regridiq.domain import Plan
 from regridiq.ui import (
+    Icon,
     chart_theme,
+    icon3d,
     limits_caption,
     page_header,
     peak_tiles,
@@ -14,6 +17,7 @@ from regridiq.ui import (
     situation_form,
     until_built,
     verdict,
+    wait_tile,
     within_limits,
 )
 
@@ -21,7 +25,8 @@ page_header(
     "What if?",
     "Try a situation before it happens: the planner against switching every feeder on at "
     "once. The default is a hard one: a 6-hour outage at 45 °C, supply back at 20:00.",
-    icon=":material/science:",
+    icon="test-tube",
+    accent="violet",
 )
 
 situation = situation_form()
@@ -36,23 +41,24 @@ if situation is not None:
                 strict=True,
             )
         )
-        limits = services.get_station().limits
+        station = services.get_station()
+        limits = station.limits
 
-        cards = (
-            ("Planner", ":material/timeline:", "Switches on the next feeder once it is safe", plan),
-            ("All at once", ":material/bolt:", "Every shed feeder at the same moment", at_once),
+        cards: tuple[tuple[str, Icon, str, Plan], ...] = (
+            ("Planner", "traffic-light", "Switches on the next feeder once it is safe", plan),
+            ("All at once", "bolt", "Every shed feeder at the same moment", at_once),
         )
         for column, (name, icon, caption, each) in zip(st.columns(2), cards, strict=True):
             course = courses[name]
-            with column.card(name, icon=icon, caption=caption):
+            with column.card(f"{icon3d(icon)} {name}", caption=caption):
                 st.markdown(verdict(within_limits(course, limits)))
                 wait, hot_spot, load = st.columns(3)
-                wait.metric("Average wait", f"{each.mean_customer_wait_min:.1f} min")
-                peak_tiles((hot_spot, load), course, limits, border=False)
+                wait_tile(wait, each, station, key=f"{icon}-wait", small=True)
+                peak_tiles((hot_spot, load), course, limits, key=icon, small=True)
 
         theme = chart_theme()
         hot_card, load_card = st.columns(2)
-        with hot_card.card("Hot spot, minute by minute", icon=":material/device_thermostat:"):
+        with hot_card.card(f"{icon3d('thermometer')} Hot spot, minute by minute"):
             st.altair_chart(
                 course_chart(
                     courses,
@@ -66,7 +72,7 @@ if situation is not None:
                 ),
                 width="stretch",
             )
-        with load_card.card("Load on the transformer", icon=":material/electric_bolt:"):
+        with load_card.card(f"{icon3d('plug')} Load on the transformer"):
             st.altair_chart(
                 course_chart(
                     courses,
@@ -90,7 +96,7 @@ if situation is not None:
         )
 
         forecasts = services.predict_surge(situation)
-        with st.card("The surge each feeder will draw", icon=":material/trending_up:"):
+        with st.card(f"{icon3d('chart')} The surge each feeder will draw"):
             same = same_surge(forecasts)
             if same is not None:
                 st.markdown(
@@ -99,17 +105,23 @@ if situation is not None:
                     "the safety margin on top."
                 )
             else:
-                st.dataframe(
-                    [
-                        {
-                            "Feeder": f"F{f.feeder_id}",
-                            "Predicted peak (times normal)": round(f.peak, 2),
-                            "Planned for, with the margin": round(f.peak_with_margin, 2),
-                        }
-                        for f in forecasts
-                    ],
-                    hide_index=True,
-                )
+                with st.container(key="table-surge"):
+                    st.table(
+                        pd.DataFrame(
+                            {
+                                "Predicted peak": [f"{f.peak:.2f}× normal" for f in forecasts],
+                                "Planned for, with the margin": [
+                                    f"**{f.peak_with_margin:.2f}× normal**" for f in forecasts
+                                ],
+                            },
+                            index=pd.Index(
+                                [f":blue-badge[**F{f.feeder_id}**]" for f in forecasts],
+                                name="Feeder",
+                            ),
+                        ),
+                        border="horizontal",
+                        alt="The surge predicted and planned for on each feeder",
+                    )
 
         with st.expander("The numbers behind the charts", icon=":material/table_chart:"):
             st.dataframe(

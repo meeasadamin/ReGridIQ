@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import pandas as pd
 import streamlit as st
@@ -51,6 +51,51 @@ DECISIONS: dict[str, DecisionAction] = {
 DONE: dict[DecisionAction, str] = {"approve": "approved", "change": "changed", "reject": "rejected"}
 
 
+# The 3D icons in app/static/icons (Fluent Emoji, MIT licence), which Streamlit serves itself.
+Icon = Literal[
+    "alarm-clock",
+    "bolt",
+    "chart",
+    "check",
+    "clipboard",
+    "cross",
+    "engineer",
+    "factory",
+    "folder",
+    "hospital",
+    "hourglass",
+    "house",
+    "houses",
+    "light-bulb",
+    "memo",
+    "numbers",
+    "pencil",
+    "plug",
+    "robot",
+    "scales",
+    "search",
+    "shield",
+    "sun",
+    "test-tube",
+    "thermometer",
+    "traffic-light",
+    "warning",
+]
+# The tints in app/assets/style.css. Red and green are kept for over and within a limit.
+Accent = Literal["blue", "sky", "violet", "teal", "amber", "green", "red"]
+NEAR_LIMIT = 0.95  # from this share of a limit a level is shown in amber
+
+
+def icon3d(name: Icon) -> str:
+    """A 3D icon to put in Markdown text, a card's title or a table. Its alt text is empty on
+    purpose: the words beside it say what it shows, so a screen reader skips it.
+
+    Not for an input's label or a page's title, where Streamlit also uses the plain text: a
+    screen reader or the browser's tab would read out the picture's address. Those get their
+    icons from style.css."""
+    return f"![](app/static/icons/{name}.png)"
+
+
 @contextmanager
 def until_built() -> Generator[None, None, None]:
     """Run a block; if it needs a build step that is not done yet, say so instead of failing."""
@@ -63,10 +108,86 @@ def until_built() -> Generator[None, None, None]:
         )
 
 
-def page_header(title: str, about: str, *, icon: str) -> None:
-    """The page's title, with the icon it has in the navigation, and a line on what it is for."""
-    st.title(title, icon=icon, anchor=False)
-    st.caption(about)
+def page_header(title: str, about: str, *, icon: Icon, accent: Accent) -> None:
+    """A banner in the page's own colour: its title, the icon it has in the navigation, and a
+    line on what it is for."""
+    with st.container(
+        key=f"banner-{accent}-page", horizontal=True, vertical_alignment="center", wrap=False
+    ):
+        st.markdown(icon3d(icon), width="content")
+        with st.container(gap="xsmall"):
+            st.title(title, anchor=False)
+            st.markdown(about)
+
+
+def tile(
+    place: DeltaGenerator,
+    label: str,
+    value: str,
+    note: str | None = None,
+    *,
+    icon: Icon,
+    accent: Accent,
+    key: str,
+    over: bool = False,
+    small: bool = False,
+    help: str | None = None,
+) -> None:
+    """One number in a tinted tile, led by a 3D icon, with a short note under it.
+
+    key: unique on the page. small: the icon goes above the number, for a tile in a card."""
+    with place.container(
+        key=f"tile-{accent}-{'small-' if small else ''}{key}",
+        horizontal=not small,
+        vertical_alignment="top" if small else "center",
+        height="stretch",
+    ):
+        st.markdown(icon3d(icon), width="content")
+        st.metric(
+            label,
+            value,
+            note,
+            delta_color="red" if over else "off",
+            delta_arrow="up" if over else "off",
+            help=help,
+        )
+
+
+def wait_words(plan: Plan, station: Station) -> tuple[str, str]:
+    """A plan's average wait and a note under it: "42.9 min", "per customer". While a feeder
+    is left off there is no average, so it says who is still waiting instead."""
+    if plan.mean_customer_wait_min is not None:
+        return f"{plan.mean_customer_wait_min:.1f} min", "per customer"
+    customers = sum(station.feeder(feeder).customers for feeder in plan.left_off)
+    return "Not known", f"{feeder_names(plan.left_off)} still off: {customers:,} customers"
+
+
+def feeder_names(feeders: Sequence[int]) -> str:
+    return ", ".join(f"F{feeder}" for feeder in feeders)
+
+
+def wait_tile(
+    place: DeltaGenerator,
+    plan: Plan,
+    station: Station,
+    *,
+    key: str,
+    small: bool = False,
+    help: str | None = None,
+) -> None:
+    """The average wait, in red while a feeder is left off."""
+    value, note = wait_words(plan, station)
+    tile(
+        place,
+        "Average wait",
+        value,
+        note,
+        icon="hourglass",
+        accent="red" if plan.left_off else "blue",
+        key=key,
+        small=small,
+        help=help,
+    )
 
 
 def limits_caption() -> None:
@@ -79,6 +200,23 @@ def verdict(within_limits: bool) -> str:
     if within_limits:
         return ":green-badge[:material/check_circle: Within limits]"
     return ":red-badge[:material/error: Over a limit]"
+
+
+def level_badge(value: float, limit: float, text: str) -> str:
+    """text as a badge coloured by how close value is to its limit: green below 95% of it,
+    amber from there up to it, red over it. Red has a sign too, so colour is never alone."""
+    if value > limit:
+        return f":red-badge[:material/error: {text}]"
+    return f":{'yellow' if value >= NEAR_LIMIT * limit else 'green'}-badge[{text}]"
+
+
+def level_legend(limits: Limits) -> str:
+    """What the colours of level_badge mean, for the line under a table."""
+    return (
+        f"Limits: {limits.hot_spot_c:g} °C and {limits.load_pu:g} times rated load. "
+        f":green-badge[green] below {NEAR_LIMIT:.0%} of the limit, :yellow-badge[amber] close "
+        "to it, :red-badge[:material/error: red] over it."
+    )
 
 
 def within_limits(course: pd.DataFrame, limits: Limits) -> bool:
@@ -121,19 +259,27 @@ def peaks(course: pd.DataFrame, limits: Limits) -> tuple[Peak, Peak]:
 
 
 def peak_tiles(
-    tiles: Sequence[DeltaGenerator], course: pd.DataFrame, limits: Limits, *, border: bool
+    places: Sequence[DeltaGenerator],
+    course: pd.DataFrame,
+    limits: Limits,
+    *,
+    key: str,
+    small: bool = False,
 ) -> None:
-    """The peaks in two tiles, each above its limit. A peak over its limit says so in words,
-    in red: colour marks only what is abnormal, and never alone."""
-    for tile, peak in zip(tiles, peaks(course, limits), strict=True):
-        tile.metric(
+    """The peaks in two tiles, each above its limit: green within it, red over it. A peak over
+    its limit says so in words too, so colour is never alone."""
+    icons: tuple[Icon, Icon] = ("thermometer", "plug")
+    for place, peak, icon in zip(places, peaks(course, limits), icons, strict=True):
+        tile(
+            place,
             peak.label,
             peak.value,
             f"over the {peak.limit} limit" if peak.over else f"limit {peak.limit}",
-            delta_color="red" if peak.over else "off",
-            delta_arrow="up" if peak.over else "off",
-            border=border,
-            height="stretch",
+            icon=icon,
+            accent="red" if peak.over else "green",
+            key=f"{key}-{icon}",
+            over=peak.over,
+            small=small,
         )
 
 
@@ -172,6 +318,40 @@ def steps_table(plan: Plan, station: Station) -> pd.DataFrame:
         index=pd.Index([step.order for step in plan.steps], name="Step"),
     )
     return table if table["Check locals"].ne("").any() else table.drop(columns="Check locals")
+
+
+def paint_steps(table: pd.DataFrame, plan: Plan, limits: Limits) -> pd.DataFrame:
+    """steps_table with its words kept and colour added, in Markdown for st.table: a badge for
+    each feeder, the time in bold, and each peak coloured by how close it is to its limit."""
+    painted = table.copy()
+    first = set(plan.situation.pinned_first)
+    painted["Feeder"] = [
+        f":blue-badge[**F{step.feeder_id}**]"
+        + (f" {icon3d('hospital')} goes first" if step.feeder_id in first else "")
+        for step in plan.steps
+    ]
+    painted["Switch on at"] = [
+        f"**{time}**{' ' if day else ''}{day}"
+        for time, _, day in (when.partition(" ") for when in table["Switch on at"])
+    ]
+    # Rounded as within_limits rounds them, so the badges agree with the verdict.
+    painted["Peak hot spot"] = [
+        level_badge(round(step.reason.predicted_peak_hot_spot_c, 1), limits.hot_spot_c, text)
+        if step.reason
+        else text
+        for step, text in zip(plan.steps, table["Peak hot spot"], strict=True)
+    ]
+    painted["Peak load"] = [
+        level_badge(round(step.reason.predicted_peak_load_pu, 2), limits.load_pu, text)
+        if step.reason
+        else text
+        for step, text in zip(plan.steps, table["Peak load"], strict=True)
+    ]
+    if "Check locals" in painted:
+        painted["Check locals"] = [
+            f":yellow-badge[{names}]" if names else "" for names in table["Check locals"]
+        ]
+    return painted
 
 
 def same_surge(forecasts: Sequence[SurgeForecast]) -> SurgeForecast | None:
@@ -230,6 +410,7 @@ def situation_form() -> Situation | None:
         pinned = first_in.multiselect(
             "Switch on first",
             shed,
+            format_func=lambda feeder: f"F{feeder}",
             key="situation-pinned",
             placeholder="The usual priority feeders",
             help=(
@@ -262,8 +443,7 @@ def decision_form(plan: Plan) -> None:
     (record_decision). Nothing is switched: ReGridIQ only advises.
     """
     with st.card(
-        "Your decision",
-        icon=":material/how_to_reg:",
+        f"{icon3d('engineer')} Your decision",
         caption="Saved with your name and the plan. Nothing is switched: ReGridIQ only advises.",
     ):
         label = st.segmented_control(
@@ -310,10 +490,13 @@ def _changed_times(plan: Plan) -> Plan:
         hide_index=True,
         disabled=["Feeder"],
         key="plan-change",
+        width=420,
+        alt="The minute each feeder is switched on, for you to change",
         column_config={
+            "Feeder": st.column_config.NumberColumn(format="F%d", alignment="left"),
             "Switch at (min)": st.column_config.NumberColumn(
                 min_value=0, step=1, help="Minutes after supply can come back. Empty: stays off."
-            )
+            ),
         },
     )
     times = {
@@ -322,11 +505,11 @@ def _changed_times(plan: Plan) -> Plan:
     }
     changed = services.change_plan(plan, times)
     left, middle, right = st.columns(3)
-    left.metric("Peak hot spot", f"{changed.predicted_peak_hot_spot_c:.0f} °C", border=True)
-    middle.metric("Peak load", f"{changed.predicted_peak_load_pu:.2f}× rated", border=True)
-    right.metric("Average wait", f"{changed.mean_customer_wait_min:.1f} min", border=True)
+    limits = services.get_station().limits
+    [course] = services.predicted_courses([changed])
+    peak_tiles((left, middle), course, limits, key="changed")
+    wait_tile(right, changed, services.get_station(), key="changed-wait")
     if not changed.safe_plan_found:
-        limits = services.get_station().limits
         st.warning(
             f"With these times the transformer is predicted to go over a limit "
             f"({limits.hot_spot_c:g} °C or {limits.load_pu:g} times rated), or a shed feeder "

@@ -4,13 +4,14 @@ import streamlit as st
 
 from regridiq import services
 from regridiq.charts import LATER_SHADE, surge_chart
-from regridiq.ui import chart_theme, limits_caption, page_header, until_built
+from regridiq.ui import chart_theme, icon3d, limits_caption, page_header, tile, until_built
 
 page_header(
     "The surge",
     "How much more than normal a feeder draws when it comes back after load shedding, "
     "measured on 41 Lahore homes (PRECON).",
-    icon=":material/show_chart:",
+    icon="chart",
+    accent="amber",
 )
 
 with until_built():
@@ -21,32 +22,35 @@ with until_built():
     shortest = min(peaks.index, key=lambda bucket: int(bucket.split("-")[0]))
 
     highest, short, measured = st.columns(3)
-    highest.metric(
+    tile(
+        highest,
         "Peak after the longest outages",
         f"{peaks[longest]:.2f}× normal",
         f"outages of {longest}",
-        delta_color="off",
-        delta_arrow="off",
-        border=True,
+        icon="bolt",
+        accent="amber",
+        key="longest",
     )
-    short.metric(
+    tile(
+        short,
         "Peak after the shortest outages",
         f"{peaks[shortest]:.2f}× normal",
         f"outages of {shortest}",
-        delta_color="off",
-        delta_arrow="off",
-        border=True,
+        icon="hourglass",
+        accent="blue",
+        key="shortest",
     )
-    measured.metric(
+    tile(
+        measured,
         "Outages measured",
         f"{int(starts.sum()):,}",
         "in 41 homes, PRECON data",
-        delta_color="off",
-        delta_arrow="off",
-        border=True,
+        icon="houses",
+        accent="violet",
+        key="measured",
     )
 
-    with st.card("Load after supply comes back", icon=":material/show_chart:"):
+    with st.card(f"{icon3d('chart')} Load after supply comes back"):
         theme = chart_theme()
         st.altair_chart(surge_chart(curve, theme=theme), width="stretch")
         st.caption(

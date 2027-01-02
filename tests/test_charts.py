@@ -79,6 +79,17 @@ def test_the_locals_row_appears_only_when_a_local_transformer_needs_checking(
     assert "Locals to check" in json.dumps(station_diagram(station, flagged).to_dict())
 
 
+def test_the_station_diagram_shows_a_hospital_for_a_feeder_put_first(make_station, sample_plan):
+    station = make_station()
+    assert "hospital.png" not in json.dumps(station_diagram(station, sample_plan).to_dict())
+    first = sample_plan.steps[0].feeder_id
+    situation = sample_plan.situation.model_copy(update={"pinned_first": (first,)})
+    pinned = sample_plan.model_copy(update={"situation": situation})
+    rows = diagram_rows(station, pinned).set_index("feeder_id")
+    assert rows.loc[first, "picture"].endswith("hospital.png")
+    assert rows["picture"].str.endswith("hospital.png").sum() == 1
+
+
 def vertical_range(spec):
     """The diagram's y domain: every layer shares one."""
     [domain] = {

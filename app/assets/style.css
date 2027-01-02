@@ -1,0 +1,206 @@
+/* ReGridIQ's look, on top of the theme in .streamlit/config.toml. Loaded once, by
+   streamlit_app.py.
+
+   Styles hang on the keys the pages give their containers (Streamlit writes key="tile-blue-wait"
+   as the class st-key-tile-blue-wait), never on Streamlit's own generated names. The one
+   exception is header.stAppHeader, which has no key; tests/test_ui.py checks it still exists.
+
+   Tints are see-through, so one rule serves the light and the dark theme. */
+
+:root {
+  --rg-navy: #0b1f3f;
+  --rg-navy-lift: #173a78;
+  --rg-live: #fdb022; /* the live wire: amber */
+}
+
+[class*="st-key-"][class*="-blue-"] { --accent: #2563eb; }
+[class*="st-key-"][class*="-sky-"] { --accent: #0284c7; }
+[class*="st-key-"][class*="-violet-"] { --accent: #7c3aed; }
+[class*="st-key-"][class*="-teal-"] { --accent: #0d9488; }
+[class*="st-key-"][class*="-amber-"] { --accent: #e08a00; }
+[class*="st-key-"][class*="-green-"] { --accent: #079455; }
+[class*="st-key-"][class*="-red-"] { --accent: #d92d20; }
+
+/* 3D icons: a little larger than the words they sit beside, unless a block below says so. */
+.stApp img[src*="static/icons/"] {
+  width: 1.6em;
+  height: 1.6em;
+  max-width: none;
+  max-height: none;
+  vertical-align: -0.42em;
+}
+
+/* The two black icons, outlined in light so they still show on the dark theme. */
+.stApp img:is([src$="/plug.png"], [src$="/traffic-light.png"]) {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9));
+}
+
+/* ---- Top header: a navy bar with a live wire along its lower edge ---- */
+header.stAppHeader {
+  background: linear-gradient(90deg, var(--rg-navy), var(--rg-navy-lift));
+  border-bottom: 3px solid var(--rg-live);
+}
+header.stAppHeader :is(a, button, span, p) { color: #e6edf9 !important; }
+header.stAppHeader nav a { border-radius: 10px; padding-block: 6px; }
+/* The page's 3D icon in place of its plain one: the overview unless a rule below says so. */
+header.stAppHeader nav a { --icon: url("app/static/icons/house.png"); }
+header.stAppHeader nav a[href$="/ask"] { --icon: url("app/static/icons/robot.png"); }
+header.stAppHeader nav a[href$="/compare"] { --icon: url("app/static/icons/scales.png"); }
+header.stAppHeader nav a[href$="/history"] { --icon: url("app/static/icons/memo.png"); }
+header.stAppHeader nav a[href$="/plan"] { --icon: url("app/static/icons/clipboard.png"); }
+header.stAppHeader nav a[href$="/surge"] { --icon: url("app/static/icons/chart.png"); }
+header.stAppHeader nav a[href$="/what_if"] { --icon: url("app/static/icons/test-tube.png"); }
+header.stAppHeader nav a > span:first-child {
+  width: 22px;
+  height: 22px;
+  background: var(--icon) center / contain no-repeat;
+}
+header.stAppHeader nav a > span:first-child > * { display: none; }
+header.stAppHeader nav a:hover { background: rgb(255 255 255 / 0.14); }
+header.stAppHeader nav a[aria-current="page"] { background: #ffffff; }
+header.stAppHeader nav a[aria-current="page"] :is(span, p) { color: var(--rg-navy) !important; }
+header.stAppHeader :is(a, button):focus-visible { outline: 2px solid var(--rg-live); }
+
+/* ---- Page banner: the page's own colour, its icon and what it is for ---- */
+[class*="st-key-banner-"] {
+  flex-wrap: nowrap;
+  gap: 20px;
+  padding: 20px 26px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    color-mix(in srgb, var(--accent) 6%, transparent)
+  );
+}
+.stApp [class*="st-key-banner-"] img[src*="static/icons/"] { width: 76px; height: 76px; }
+[class*="st-key-banner-"] h1 { padding: 0 0 4px; line-height: 1.25; }
+
+/* ---- Inputs: a 3D icon before the label. Here, not in the label, so a screen reader hears
+   only the words. ---- */
+.st-key-situation-outage { --icon: url("app/static/icons/hourglass.png"); }
+.st-key-situation-ambient { --icon: url("app/static/icons/sun.png"); }
+.st-key-situation-hour { --icon: url("app/static/icons/alarm-clock.png"); }
+.st-key-situation-pinned { --icon: url("app/static/icons/hospital.png"); }
+.st-key-situation-shed { --icon: url("app/static/icons/houses.png"); }
+.st-key-agent-example { --icon: url("app/static/icons/light-bulb.png"); }
+:is([class*="st-key-situation-"], .st-key-agent-example) label p::before {
+  content: "";
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 0.35em;
+  vertical-align: -0.42em;
+  background: var(--icon) center / contain no-repeat;
+}
+
+/* ---- Number tiles ---- */
+[class*="st-key-tile-"] {
+  flex-wrap: nowrap;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.stApp [class*="st-key-tile-"] img[src*="static/icons/"] { width: 52px; height: 52px; }
+.stApp [class*="st-key-tile-"][class*="-small-"] img[src*="static/icons/"] {
+  width: 36px;
+  height: 36px;
+}
+
+/* ---- Tables: a dark heading row, striped rows, rounded corners ---- */
+[class*="st-key-table-"] table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #2563eb 25%, transparent);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+[class*="st-key-table-"] thead th { background: var(--rg-navy-lift); padding-block: 10px; }
+[class*="st-key-table-"] thead :is(th, p) { color: #ffffff; font-weight: 600; }
+[class*="st-key-table-"] thead th { text-align: left !important; }
+[class*="st-key-table-"] tbody :is(th, td) :is(p, div) { color: inherit; opacity: 1; }
+[class*="st-key-table-"] tbody th { color: inherit; font-weight: 500; }
+[class*="st-key-table-"] tbody :is(th, td) { padding-block: 9px; vertical-align: middle; }
+/* The customers, a column of whole numbers, line up on the right. */
+.st-key-table-steps table :is(th, td):nth-child(3) {
+  text-align: right !important;
+  padding-right: 3.5rem;
+}
+/* On a phone the table scrolls sideways; the reason stays readable. */
+.st-key-table-steps table :is(th, td):nth-child(5) { min-width: 12rem; }
+[class*="st-key-table-"] tbody tr:nth-child(even) :is(th, td) {
+  background: color-mix(in srgb, #2563eb 6%, transparent);
+}
+[class*="st-key-table-"] tbody tr:hover :is(th, td) {
+  background: color-mix(in srgb, #fdb022 16%, transparent);
+}
+
+/* ---- How it works: six numbered steps, each led by its icon ---- */
+.stApp [class*="st-key-how-"] img[src*="static/icons/"] {
+  width: 44px;
+  height: 44px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+/* ---- Overview hero: the feeders come back one after another ---- */
+.st-key-hero {
+  padding: 40px 44px;
+  border-radius: 22px;
+  background:
+    radial-gradient(60% 90% at 82% 18%, rgb(253 176 34 / 0.22), transparent 70%),
+    linear-gradient(120deg, var(--rg-navy), var(--rg-navy-lift));
+}
+.st-key-hero :is(h1, h3, p) { color: #ffffff; }
+.st-key-hero h1 { padding-top: 0; font-size: 44px; letter-spacing: -0.02em; }
+.st-key-hero h3 { color: var(--rg-live); font-size: 21px; }
+.st-key-hero-plan button { background: var(--rg-live); border-color: var(--rg-live); }
+.st-key-hero-plan button:hover { background: #ffc95c; border-color: #ffc95c; }
+.st-key-hero-plan button :is(p, span) { color: var(--rg-navy); font-weight: 600; }
+.st-key-hero-try button { background: rgb(255 255 255 / 0.1); border-color: rgb(255 255 255 / 0.45); }
+.st-key-hero-try button:hover { background: rgb(255 255 255 / 0.2); border-color: #ffffff; }
+.st-key-hero-try button :is(p, span) { color: #ffffff; }
+
+.rg-scene { max-width: 460px; margin: 0 auto; text-align: center; color: #ffffff; }
+.stApp .rg-scene .rg-source {
+  width: 104px;
+  height: 104px;
+  filter: drop-shadow(0 0 22px rgb(253 176 34 / 0.75));
+}
+.rg-bus {
+  position: relative;
+  height: 6px;
+  margin: 10px 4% 0;
+  border-radius: 3px;
+  background: var(--rg-live);
+  box-shadow: 0 0 16px rgb(253 176 34 / 0.7);
+}
+.rg-feeders { display: grid; grid-template-columns: repeat(5, 1fr); }
+.rg-feeder { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rg-feeder::before { content: ""; width: 3px; height: 30px; background: var(--rg-live); }
+.stApp .rg-feeder img[src*="static/icons/"] { width: 62px; height: 62px; }
+.rg-feeder b { font-size: 14px; font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rg-feeder::before { transform-origin: top; animation: rg-wire 0.35s ease-out both; }
+  .rg-feeder img { animation: rg-light 0.5s ease-out both; }
+  .rg-feeder:nth-child(1) :is(img), .rg-feeder:nth-child(1)::before { animation-delay: 0.4s; }
+  .rg-feeder:nth-child(2) :is(img), .rg-feeder:nth-child(2)::before { animation-delay: 0.9s; }
+  .rg-feeder:nth-child(3) :is(img), .rg-feeder:nth-child(3)::before { animation-delay: 1.4s; }
+  .rg-feeder:nth-child(4) :is(img), .rg-feeder:nth-child(4)::before { animation-delay: 1.9s; }
+  .rg-feeder:nth-child(5) :is(img), .rg-feeder:nth-child(5)::before { animation-delay: 2.4s; }
+}
+@keyframes rg-wire { from { transform: scaleY(0); } }
+@keyframes rg-light { from { filter: grayscale(1) brightness(0.45); } }
+
+@media (max-width: 640px) {
+  .st-key-hero { padding: 26px 20px; }
+  .st-key-hero h1 { font-size: 34px; }
+  [class*="st-key-banner-"] { padding: 16px; gap: 14px; }
+  .stApp [class*="st-key-banner-"] img[src*="static/icons/"] { width: 52px; height: 52px; }
+  .stApp .rg-feeder img[src*="static/icons/"] { width: 46px; height: 46px; }
+}

@@ -8,19 +8,26 @@ from regridiq.charts import LATER_SHADE, station_diagram
 from regridiq.ui import (
     chart_theme,
     decision_form,
+    feeder_names,
+    icon3d,
+    level_legend,
     limits_caption,
     page_header,
+    paint_steps,
     peak_tiles,
     situation_form,
     steps_table,
+    tile,
     until_built,
     verdict,
+    wait_tile,
 )
 
 page_header(
     "Restoration plan",
     "When to switch each feeder back on, and why. You decide; nothing is switched.",
-    icon=":material/timeline:",
+    icon="clipboard",
+    accent="blue",
 )
 
 situation = situation_form()
@@ -31,8 +38,6 @@ if situation is not None:
         station = services.get_station()
         limits = station.limits
         last = max((step.switch_at_min for step in plan.steps), default=0.0)
-        switched = {step.feeder_id for step in plan.steps}
-        waiting = [f"F{feeder}" for feeder in situation.shed_feeders if feeder not in switched]
 
         if plan.safe_plan_found:
             st.markdown(
@@ -42,50 +47,59 @@ if situation is not None:
             )
         else:
             st.error(
-                f"**No safe plan within the limits.** {', '.join(waiting) or 'No feeder'} "
-                f"left for you to decide. {plan.note}",
+                f"**No safe plan within the limits.** {feeder_names(plan.left_off)} left for "
+                f"you to decide. {plan.note}",
                 icon=":material/error:",
             )
 
-        wait_tile, last_tile, hot_tile, load_tile = st.columns(4)
-        wait_tile.metric(
-            "Average wait",
-            f"{plan.mean_customer_wait_min:.1f} min",
+        average, last_back, hot_tile, load_tile = st.columns(4)
+        wait_tile(
+            average,
+            plan,
+            station,
+            key="wait",
             help="How long customers wait after supply could come back, averaged over all of "
             "them: a feeder with more customers counts for more.",
-            border=True,
-            height="stretch",
         )
-        last_tile.metric(
+        tile(
+            last_back,
             "Last feeder back",
-            situation.clock(last) if plan.steps else "-",
+            "Not known" if plan.left_off else situation.clock(last),
             f"supply back at {situation.clock(0)}",
-            delta_color="off",
-            delta_arrow="off",
-            border=True,
-            height="stretch",
+            icon="alarm-clock",
+            accent="violet",
+            key="last",
         )
-        peak_tiles((hot_tile, load_tile), course, limits, border=True)
+        peak_tiles((hot_tile, load_tile), course, limits, key="plan")
 
         with st.card(
-            "The station",
-            icon=":material/electrical_services:",
+            f"{icon3d('bolt')} The station",
             caption="A diagram, not a map: the simulated station has no feeder locations.",
         ):
             theme = chart_theme()
-            st.altair_chart(station_diagram(station, plan, theme=theme), width="stretch")
+            st.altair_chart(
+                station_diagram(station, plan, theme=theme),
+                width="stretch",
+                alt="The station's feeders and the time each one is switched on",
+            )
             st.caption(
                 f"Each square is a feeder's breaker. The {LATER_SHADE[theme]} its blue, the later "
                 "it switches on; grey stayed on, and a dashed outline is left for you to decide."
             )
 
         with st.card(
-            "Switching steps",
-            icon=":material/format_list_numbered:",
+            f"{icon3d('numbers')} Switching steps",
             caption="The peaks are predicted for the time after each switch, with the safety "
             "margin on the surge.",
         ):
-            st.table(steps_table(plan, station), border="horizontal")
+            steps = paint_steps(steps_table(plan, station), plan, limits)
+            with st.container(key="table-steps"):
+                st.table(
+                    steps,
+                    border="horizontal",
+                    alt="When to switch on each feeder, why then, and the peaks after it",
+                )
+            st.markdown(level_legend(limits))
 
         decision_form(plan)
 

@@ -1,5 +1,7 @@
 """Ask the AI agent, in English or Urdu (built in step 6)."""
 
+from pathlib import Path
+
 import anthropic
 import streamlit as st
 
@@ -8,6 +10,8 @@ from regridiq.agent.grounding import invented_numbers
 from regridiq.config import get_settings
 from regridiq.ui import limits_caption, page_header
 
+ICONS = Path(__file__).parents[1] / "static" / "icons"
+AVATARS = {"user": str(ICONS / "engineer.png"), "assistant": str(ICONS / "robot.png")}
 EXAMPLES = [
     "Plan all feeders after a 6-hour outage at 45 °C, back at 8 pm",
     "Compare the four methods after a 3-hour outage at 40 °C, back at 9 pm",
@@ -18,7 +22,8 @@ page_header(
     "Ask the agent",
     "Ask in English, Urdu or Roman Urdu. The agent answers with ReGridIQ's own tools: every "
     "number comes from the code, not from the language model.",
-    icon=":material/forum:",
+    icon="robot",
+    accent="sky",
 )
 settings = get_settings()
 st.caption(
@@ -36,7 +41,7 @@ sources: dict = st.session_state.setdefault("agent-sources", {"questions": [], "
 
 
 def show(turn: dict) -> None:
-    with st.chat_message(turn["role"]):
+    with st.chat_message(turn["role"], avatar=AVATARS[turn["role"]]):
         st.markdown(turn["text"])
         if turn["role"] == "assistant":
             st.caption(f"Tools used: {', '.join(turn['tools']) or 'none'}")
@@ -64,7 +69,12 @@ question = st.chat_input(
 ) or st.session_state.pop("agent-pending", None)
 
 if not chat and not question:
-    st.pills("Try an example", EXAMPLES, key="agent-example", on_change=use_example)
+    st.pills(
+        "Try an example",
+        EXAMPLES,
+        key="agent-example",
+        on_change=use_example,
+    )
 
 if question:
     show({"role": "user", "text": question})

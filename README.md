@@ -199,4 +199,6 @@ physics). Sources, sizes and known issues: [docs/DATA.md](docs/DATA.md).
 
 ## Licence
 
-The code is MIT licensed (see [LICENSE](LICENSE)). The data keeps its own licences.
+The code is MIT licensed (see [LICENSE](LICENSE)). The data keeps its own licences. The app's 3D
+icons are Microsoft's Fluent Emoji, also MIT
+([app/static/icons/LICENSE.txt](app/static/icons/LICENSE.txt)).

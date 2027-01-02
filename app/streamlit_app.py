@@ -9,10 +9,18 @@ import streamlit as st
 
 ASSETS = Path(__file__).parent / "assets"
 
-st.set_page_config(page_icon=str(ASSETS / "mark.svg"), layout="wide")
-# The wordmark in the theme's own ink: dark on the light theme, light on the dark one.
-st.logo(str(ASSETS / f"logo-{st.context.theme.type or 'light'}.svg"), size="large")
+st.set_page_config(page_icon=str(ASSETS.parent / "static" / "icons" / "bolt.png"), layout="wide")
+st.html(ASSETS / "style.css")
+# White on the navy header; in a phone's side menu, in the theme's own ink.
+st.logo(
+    str(ASSETS / f"logo-{st.context.theme.type or 'light'}.svg"),
+    icon_image=str(ASSETS / "logo-header.svg"),
+    size=36,
+    icon_size=36,
+)
 
+# style.css shows each page's 3D icon in the header in place of the plain one named here. A
+# title with a picture in it would put the picture's address in the browser's tab.
 pages = [
     st.Page(
         "views/home.py",

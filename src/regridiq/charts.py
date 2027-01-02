@@ -37,7 +37,7 @@ SWITCH_TIME_RAMP: dict[Theme, tuple[str, str]] = {
 }
 # How a caption says "later" on that ramp: it darkens on a light page and lightens on a dark one.
 LATER_SHADE: dict[Theme, str] = {"light": "darker", "dark": "lighter"}
-DIAGRAM_ROWS = {"name": -0.45, "customers": -0.8, "when": -1.15, "check": -1.5}
+DIAGRAM_ROWS = {"name": -1.0, "customers": -1.35, "when": -1.7, "check": -2.05}
 DIAGRAM_TOP = 2.4  # room above the transformer for its name
 DIAGRAM_PIXELS_PER_UNIT = 77  # so the diagram grows or shrinks with its rows, never squashes
 DIAGRAM_ROW_LABELS = {
@@ -46,6 +46,7 @@ DIAGRAM_ROW_LABELS = {
     "when": "Switch on at",
     "check": "Locals to check",
 }
+ICONS = "app/static/icons"  # the 3D icons, at the address Streamlit serves them from
 
 
 def course_chart(
@@ -260,6 +261,7 @@ def diagram_rows(station: Station, plan: Plan) -> pd.DataFrame:
             status, when = "left", "engineer decides"
         else:
             status, when = "stayed on", "stayed on"
+        pinned = feeder.id in plan.situation.pinned_first
         to_check = step.local_transformers_to_check if step is not None else ()
         rows.append(
             {
@@ -272,6 +274,7 @@ def diagram_rows(station: Station, plan: Plan) -> pd.DataFrame:
                 "when": when,
                 "check": str(len(to_check)) if to_check else "",
                 "check_ids": ", ".join(to_check),
+                "picture": f"{ICONS}/{'hospital' if pinned else 'houses'}.png",
             }
         )
     return pd.DataFrame(rows)
@@ -313,10 +316,19 @@ def station_diagram(station: Station, plan: Plan, *, theme: Theme = "light") -> 
     transformer_drop = (
         alt.Chart(top).mark_rule(color=ink, strokeWidth=2).encode(x(), y("y"), y2="bus:Q")
     )
-    transformer = alt.Chart(top).mark_circle(size=500, color=ink).encode(x(), y("y"))
+    transformer = (
+        alt.Chart(top.assign(picture=f"{ICONS}/bolt.png"))
+        .mark_image(width=46, height=46)
+        .encode(x(), y("y"), url="picture:N")
+    )
+    homes = (
+        alt.Chart(rows.assign(y=-0.5))
+        .mark_image(width=44, height=44)
+        .encode(x(), y("y"), url="picture:N")
+    )
     transformer_name = (
         alt.Chart(top)
-        .mark_text(baseline="bottom", dy=-16, color=ink, fontWeight="bold", fontSize=14)
+        .mark_text(baseline="bottom", dy=-24, color=ink, fontWeight="bold", fontSize=14)
         .encode(x(), y("y"), text="label:N")
     )
     busbar = alt.Chart(bus).mark_rule(color=ink, strokeWidth=6).encode(x(), x2="x2:Q", y=y("y"))
@@ -404,6 +416,7 @@ def station_diagram(station: Station, plan: Plan, *, theme: Theme = "light") -> 
             switched,
             stayed,
             left,
+            homes,
             *labels,
             row_labels,
         ],

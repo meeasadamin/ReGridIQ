@@ -38,6 +38,16 @@ def test_every_page_runs_without_errors(view, isolated_db):
     assert not page.exception
 
 
+@pytest.mark.parametrize("view", VIEWS, ids=lambda path: path.stem)
+def test_no_input_has_a_picture_in_its_label(view, isolated_db):
+    """Streamlit hands an input's label to screen readers as plain text: a picture in it would
+    be read out as its address."""
+    page = open_page(view.stem)
+    inputs = [*page.number_input, *page.selectbox, *page.multiselect, *page.pills]
+    inputs += [*page.segmented_control, *page.text_input, *page.button]
+    assert not [widget.label for widget in inputs if "![" in widget.label]
+
+
 def test_the_app_opens_on_the_home_page(isolated_db):
     app = open_app()
     assert not app.exception
@@ -57,6 +67,18 @@ def test_the_situation_carries_over_from_one_page_to_the_next(isolated_db):
     page.number_input(key="situation-outage").set_value(3.0).run()
     page = open_page("what_if", page)
     assert page.number_input(key="situation-outage").value == 3.0
+
+
+def test_a_feeder_put_first_is_named_as_everywhere_else_and_marked_in_the_steps(isolated_db):
+    page = open_page("plan")
+    first = page.multiselect(key="situation-pinned")
+    assert first.options[:2] == ["F1", "F2"]
+    page = first.set_value([9]).run()
+    assert not page.exception
+    feeders = page.table[0].value["Feeder"].tolist()
+    assert "F9" in feeders[0]
+    # How many of the rest are safe to switch on depends on the day the test runs.
+    assert not any("goes first" in feeder for feeder in feeders[1:])
 
 
 def test_the_what_if_page_draws_the_hot_spot_and_the_load(isolated_db):

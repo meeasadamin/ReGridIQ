@@ -5,10 +5,15 @@ import streamlit as st
 
 from regridiq import services
 from regridiq.charts import method_bars
-from regridiq.domain import METHOD_LABELS
+from regridiq.domain import METHOD_LABELS, MethodName
 from regridiq.ui import (
     SHORT_METHOD_LABELS,
+    Icon,
     chart_theme,
+    feeder_names,
+    icon3d,
+    level_badge,
+    level_legend,
     limits_caption,
     page_header,
     situation_form,
@@ -17,11 +22,19 @@ from regridiq.ui import (
     within_limits,
 )
 
+METHOD_ICONS: dict[MethodName, Icon] = {
+    "all_at_once": "bolt",
+    "fixed_delay": "alarm-clock",
+    "lookup_table": "numbers",
+    "planner": "traffic-light",
+}
+
 page_header(
     "Compare methods",
     "The planner against three simpler ways of switching feeders back on: all at once, one "
     "fixed delay between feeders, and a lookup table by outage length and temperature.",
-    icon=":material/compare_arrows:",
+    icon="scales",
+    accent="teal",
 )
 
 table = services.results_table()
@@ -42,7 +55,7 @@ else:
     )
     theme = chart_theme()
     over, wait = st.columns(2)
-    with over.card("Outages that went over a limit", icon=":material/warning:"):
+    with over.card(f"{icon3d('warning')} Outages that went over a limit"):
         st.altair_chart(
             method_bars(
                 results,
@@ -53,7 +66,7 @@ else:
             ),
             width="stretch",
         )
-    with wait.card("Average customer wait (min)", icon=":material/schedule:"):
+    with wait.card(f"{icon3d('hourglass')} Average customer wait (min)"):
         st.altair_chart(
             method_bars(
                 results,
@@ -79,18 +92,42 @@ if situation is not None:
         plans = services.compare_plans(situation)
         courses = services.predicted_courses(plans)
         limits = services.get_station().limits
-        st.table(
-            pd.DataFrame(
-                {
-                    "Limits": [verdict(within_limits(c, limits)) for c in courses],
-                    "Average wait (min)": [f"{p.mean_customer_wait_min:.1f}" for p in plans],
-                    "Peak hot spot (°C)": [f"{c['hot_spot_c'].max():.1f}" for c in courses],
-                    "Peak load (times rated)": [f"{c['load_pu'].max():.2f}" for c in courses],
-                },
-                index=pd.Index([METHOD_LABELS[p.method] for p in plans], name="Method"),
-            ),
-            border="horizontal",
-        )
+        # Rounded before they are coloured, as the verdict rounds them, so the two agree.
+        hot_spots = [round(float(c["hot_spot_c"].max()), 1) for c in courses]
+        loads = [round(float(c["load_pu"].max()), 2) for c in courses]
+        with st.container(key="table-methods"):
+            st.table(
+                pd.DataFrame(
+                    {
+                        "Limits": [verdict(within_limits(c, limits)) for c in courses],
+                        "Average wait (min)": [
+                            f"**{p.mean_customer_wait_min:.1f}**"
+                            if p.mean_customer_wait_min is not None
+                            else f":red-badge[{feeder_names(p.left_off)} still off]"
+                            for p in plans
+                        ],
+                        "Peak hot spot (°C)": [
+                            level_badge(peak, limits.hot_spot_c, f"{peak:.1f}")
+                            for peak in hot_spots
+                        ],
+                        "Peak load (times rated)": [
+                            level_badge(peak, limits.load_pu, f"{peak:.2f}") for peak in loads
+                        ],
+                    },
+                    index=pd.Index(
+                        [
+                            f"{icon3d(METHOD_ICONS[p.method])} "
+                            + (f"**{label}**" if p.method == "planner" else label)
+                            for p in plans
+                            for label in [METHOD_LABELS[p.method]]
+                        ],
+                        name="Method",
+                    ),
+                ),
+                border="horizontal",
+                alt="Each method's wait and predicted peaks for this situation",
+            )
+        st.markdown(level_legend(limits))
         st.caption(
             "Every method is checked against the surge the planner plans for, with the safety "
             "margin. The outages above use the true surge instead."
